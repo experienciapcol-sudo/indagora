@@ -1,6 +1,7 @@
 // Cobertura bilingüe de las claves del núcleo: cada clave que el código puede armar tiene texto en
 // español y en inglés, y con los datos reales no queda ningún {…} sin llenar.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { bateria, corpus } from '../agente/corpus';
 import { criterioDeParo, evaluarCausas } from '../agente/criterio';
@@ -14,7 +15,7 @@ import { textoRazon } from './simple';
 const ARCHIVOS = ['../niveles.ts', '../agente/criterio.ts', '../agente/guardas.ts', '../agente/seleccion.ts'];
 const enCodigo = [
   ...new Set(
-    ARCHIVOS.flatMap((a) => [...readFileSync(new URL(a, import.meta.url), 'utf8').matchAll(/'((?:nivel|criterio|guarda|seleccion)\.[a-z_0-9]+)'/g)].map((m) => m[1])),
+    ARCHIVOS.flatMap((a) => [...readFileSync(fileURLToPath(new URL(a, import.meta.url).href), 'utf8').matchAll(/'((?:nivel|criterio|guarda|seleccion)\.[a-z_0-9]+)'/g)].map((m) => m[1])),
   ),
 ];
 
