@@ -90,9 +90,17 @@ export interface Rechazo {
 // N4 documentado. Regla del producto; la calcula src/nucleo/niveles.ts.
 export type Nivel = 0 | 1 | 2 | 3 | 4;
 
+// Texto que arma el código, como clave y datos, para traducirlo en la interfaz. Va junto a la
+// oración en español, nunca en su lugar: esa oración la usan el decisor y las grabaciones.
+export interface ClaveTexto {
+  clave: string;
+  datos?: Record<string, string | number | string[]>;
+}
+
 export interface NivelCalculado {
   nivel: Nivel;
   razones: string[];
+  razonesClave: ClaveTexto[]; // las mismas razones, en el mismo orden, como clave y datos
   // Corroboraciones que cumplen las condiciones y esperan el clic del consultor.
   pendientes: string[]; // claves de par, ver clavePar() en niveles.ts
   contradicha: boolean;

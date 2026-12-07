@@ -4,7 +4,7 @@ import { afirmacion } from './fixture';
 import { calcularPareto, extraerCifras } from './pareto';
 
 const niveles = (entradas: [string, NivelCalculado['nivel']][]) =>
-  new Map(entradas.map(([id, nivel]) => [id, { nivel, razones: [], pendientes: [], contradicha: false } as NivelCalculado]));
+  new Map(entradas.map(([id, nivel]) => [id, { nivel, razones: [], razonesClave: [], pendientes: [], contradicha: false } as NivelCalculado]));
 
 describe('Pareto', () => {
   it('acepta 9,4 en la cita con 9.4 en especificidad', () => {

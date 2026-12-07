@@ -1,6 +1,7 @@
 // Regla de selección de herramientas (regla del producto, en código y visible). Sale de la
 // desviación: con fecha de inicio y un contraste la ruta es aguda (Kepner y Tregoe); sin
 // alguno de los dos, crónica (seis casillas de Weisbord y luego Ishikawa).
+import type { ClaveTexto } from '../tipos';
 import type { Desviacion, Herramienta, Seleccion } from './tipos';
 
 const llena = (c: { texto: string; evidencia: string[] }) => c.texto.trim() !== '' && c.evidencia.length > 0;
@@ -44,3 +45,15 @@ export function seleccionar(d: Desviacion): Seleccion {
 }
 
 export const elegida = (s: Seleccion | null, h: Herramienta) => s?.herramientas.some((x) => x.herramienta === h && x.elegida) ?? false;
+
+// Claves de las razones de seleccionar(d), en el mismo orden, para traducirlas. Función aparte y
+// no un campo de Seleccion: la selección vive en el estado guardado y en lo que ve el decisor.
+export function razonesClaveSeleccion(d: Desviacion): ClaveTexto[] {
+  const fecha = llena(d.desdeCuando);
+  const contraste = llena(d.contraste);
+  return [
+    fecha ? { clave: 'seleccion.con_fecha', datos: { ids: d.desdeCuando.evidencia } } : { clave: 'seleccion.sin_fecha' },
+    contraste ? { clave: 'seleccion.con_contraste', datos: { ids: d.contraste.evidencia } } : { clave: 'seleccion.sin_contraste' },
+    { clave: fecha && contraste ? 'seleccion.ruta_aguda' : 'seleccion.ruta_cronica' },
+  ];
+}

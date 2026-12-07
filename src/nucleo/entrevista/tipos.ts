@@ -1,6 +1,6 @@
 // Tipos de la entrevista guiada: encuadre, preguntas registradas, catálogo y casillas.
 // Código puro: sin red, sin D1 y sin APIs del navegador.
-import type { Nivel } from '../tipos';
+import type { ClaveTexto, Nivel } from '../tipos';
 
 export const IDS_HERRAMIENTA = [
   'desviacion', 'es_no_es', 'weisbord', 'ishikawa', 'pareto',
@@ -33,10 +33,7 @@ export interface HerramientaCatalogo {
 }
 
 // Texto que arma el código: una clave y sus datos. La interfaz lo traduce (simple.ts).
-export interface ClaveTexto {
-  clave: string;
-  datos?: Record<string, string | number | string[]>;
-}
+export type { ClaveTexto } from '../tipos';
 
 export type EstadoHerramienta = 'elegida' | 'candidata' | 'no_aplica';
 

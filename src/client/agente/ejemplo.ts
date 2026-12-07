@@ -10,6 +10,7 @@ import type {
   LecturaFuente,
   VistaAgente,
 } from '../../nucleo/agente/tipos';
+import { criterioDeParo } from '../../nucleo/agente/criterio';
 import { CASO_TALLER } from '../../nucleo/casos/taller';
 import { calcularNiveles, clavePar } from '../../nucleo/niveles';
 import type { Afirmacion } from '../../nucleo/tipos';
@@ -273,40 +274,28 @@ export const VISTA_EJEMPLO: VistaAgente = {
   estado: ESTADO,
   niveles: NIVELES,
   causas: CAUSAS_EVALUADAS,
-  criterio: {
-    cumplido: true,
-    principal: 'C1',
-    cumplidos: [
-      'Una causa explica todas las filas de la especificación.',
-      'La causa principal tiene evidencia documentada (N4).',
-      'Las demás causas están descartadas o tienen una verificación diseñada.',
-      'La causa principal tiene una dirección de intervención.',
-    ],
-    faltantes: [],
-  },
+  // El criterio lo calcula el código, con sus oraciones y sus claves para traducirlas.
+  criterio: criterioDeParo(ESTADO, CAUSAS_EVALUADAS),
   gasto: { sesionUsd: 0.053594, globalUsd: 0.053594, llamadasSesion: 9 },
 };
 
 // Misma vista, recortada a los primeros pasos: sirve para ver las secciones aún vacías.
 export function vistaEjemploHasta(paso: number): VistaAgente {
   const traza = TRAZA.filter((e) => e.paso <= paso);
-  return {
-    ...VISTA_EJEMPLO,
-    estado: {
-      ...ESTADO,
-      traza,
-      terminado: null,
-      desviacion: paso >= 2 ? ESTADO.desviacion : null,
-      seleccion: paso >= 2 ? ESTADO.seleccion : null,
-      esNoEs: paso >= 3 ? FILAS : null,
-      causas: paso >= 4 ? CAUSAS : [],
-      juicios: paso >= 5 ? JUICIOS : [],
-      verificaciones: paso >= 6 ? ESTADO.verificaciones : [],
-      intervenciones: paso >= 8 ? ESTADO.intervenciones : [],
-      solicitudes: paso >= 7 ? ESTADO.solicitudes : [],
-      presupuesto: { ...ESTADO.presupuesto, pasos: paso },
-    },
-    causas: paso >= 5 ? CAUSAS_EVALUADAS : paso >= 4 ? CAUSAS_EVALUADAS.map((c) => ({ ...c, estado: 'sin_probar' as const, filasExplicadas: 0, descartadaPor: [], principal: false, verificacion: false, intervencion: false })) : [],
-    criterio: { cumplido: false, principal: null, cumplidos: [], faltantes: ['Probar las causas contra la especificación.'] },
+  const estado: EstadoAgente = {
+    ...ESTADO,
+    traza,
+    terminado: null,
+    desviacion: paso >= 2 ? ESTADO.desviacion : null,
+    seleccion: paso >= 2 ? ESTADO.seleccion : null,
+    esNoEs: paso >= 3 ? FILAS : null,
+    causas: paso >= 4 ? CAUSAS : [],
+    juicios: paso >= 5 ? JUICIOS : [],
+    verificaciones: paso >= 6 ? ESTADO.verificaciones : [],
+    intervenciones: paso >= 8 ? ESTADO.intervenciones : [],
+    solicitudes: paso >= 7 ? ESTADO.solicitudes : [],
+    presupuesto: { ...ESTADO.presupuesto, pasos: paso },
   };
+  const causas: CausaEvaluada[] = paso >= 5 ? CAUSAS_EVALUADAS : paso >= 4 ? CAUSAS_EVALUADAS.map((c) => ({ ...c, estado: 'sin_probar' as const, filasExplicadas: 0, descartadaPor: [], principal: false, verificacion: false, intervencion: false })) : [];
+  return { ...VISTA_EJEMPLO, estado, causas, criterio: criterioDeParo(estado, causas) };
 }

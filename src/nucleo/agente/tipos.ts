@@ -3,7 +3,7 @@
 // desviación, especificación Es/No Es con distinciones y cambios, causas posibles, prueba de
 // causas contra la especificación, confirmación y verificación. Sin fecha de inicio o sin
 // contraste toma la ruta crónica: las seis casillas de Weisbord (1976) y luego Ishikawa.
-import type { Afirmacion, FuenteEntrada, Nivel, NivelCalculado, Oracion, Rechazo, Turno } from '../tipos';
+import type { Afirmacion, ClaveTexto, FuenteEntrada, Nivel, NivelCalculado, Oracion, Rechazo, Turno } from '../tipos';
 
 // Movimientos que el modelo puede proponer. El código aprueba o rechaza cada uno antes de ejecutarlo.
 export const ACCIONES = [
@@ -230,6 +230,9 @@ export interface EstadoCriterio {
   principal: string | null;
   cumplidos: string[];
   faltantes: string[];
+  // Las mismas oraciones, en el mismo orden, como clave y datos para traducirlas.
+  cumplidosClave: ClaveTexto[];
+  faltantesClave: ClaveTexto[];
 }
 
 // Respuesta de las rutas /api/agente: el estado más lo que calcula el código.

@@ -3,7 +3,7 @@
 // N3 dos testimonios N2 de fuentes y roles distintos que se corroboran; N4 documentado.
 // El modelo solo propone corroboraciones; el consultor las confirma con un clic. Con una sola
 // fuente nada pasa de N2.
-import type { Afirmacion, Nivel, NivelCalculado } from './tipos';
+import type { Afirmacion, ClaveTexto, Nivel, NivelCalculado } from './tipos';
 
 export const NOMBRE_NIVEL: Record<Nivel, string> = {
   0: 'sin explorar',
@@ -17,31 +17,42 @@ export const clavePar = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|$
 
 const normalRol = (r: string) => r.trim().toLowerCase().replace(/\s+/g, ' ');
 
-export function nivelBase(a: Afirmacion): { nivel: Nivel; razones: string[] } {
+// Cada razón va con su clave (razonesClave, mismo orden) para traducirla; la oración no cambia.
+type Base = { nivel: Nivel; razones: string[]; razonesClave: ClaveTexto[] };
+const base = (nivel: Nivel, razon: string, clave: ClaveTexto): Base => ({ nivel, razones: [razon], razonesClave: [clave] });
+
+export function nivelBase(a: Afirmacion): Base {
   if (a.tipoFuente === 'documento') {
     // Un "documento" con apuntes del consultor o con un dicho de oídas no es un registro.
     const dicho = a.alertas.find((x) => x.tipo === 'de_oidas');
-    if (dicho) return { nivel: 1, razones: [`documento con un dicho de oídas ("${dicho.marcador}")`] };
+    if (dicho) return base(1, `documento con un dicho de oídas ("${dicho.marcador}")`, { clave: 'nivel.documento_de_oidas', datos: { marcador: dicho.marcador } });
     if (a.modalidad === 'notas' && a.tipo === 'testimonio_especifico' && a.especificidad.length > 0) {
-      return { nivel: 2, razones: ['apuntes del consultor sobre un documento, no literales: máximo N2'] };
+      return base(2, 'apuntes del consultor sobre un documento, no literales: máximo N2', { clave: 'nivel.documento_notas' });
     }
     return a.tipo === 'testimonio_especifico' && a.especificidad.length > 0
-      ? { nivel: 4, razones: [`registro documental con dato concreto (${a.especificidad.join(', ')})`] }
-      : { nivel: 1, razones: ['documento sin un dato concreto'] };
+      ? base(4, `registro documental con dato concreto (${a.especificidad.join(', ')})`, { clave: 'nivel.documento_con_dato', datos: { datos: a.especificidad } })
+      : base(1, 'documento sin un dato concreto', { clave: 'nivel.documento_sin_dato' });
   }
   const oidas = a.alertas.find((x) => x.tipo === 'de_oidas');
   if (!a.primeraMano || oidas) {
-    return { nivel: 1, razones: [oidas ? `de oídas ("${oidas.marcador}"): lo sabe por otros` : 'de oídas: no lo vivió de primera mano'] };
+    return oidas
+      ? base(1, `de oídas ("${oidas.marcador}"): lo sabe por otros`, { clave: 'nivel.de_oidas', datos: { marcador: oidas.marcador } })
+      : base(1, 'de oídas: no lo vivió de primera mano', { clave: 'nivel.no_primera_mano' });
   }
-  if (a.tipo === 'opinion') return { nivel: 1, razones: ['opinión: juicio general sin hechos narrados'] };
+  if (a.tipo === 'opinion') return base(1, 'opinión: juicio general sin hechos narrados', { clave: 'nivel.opinion' });
   // "todos" y "todas" aparecen en testimonios concretos ("todos los closets esperan el herraje"): no bajan el nivel.
   const generaliza = a.alertas.find((x) => x.tipo === 'generalizacion' && !/^tod[oa]s$/i.test(x.marcador));
   if (generaliza && a.especificidad.length === 0) {
-    return { nivel: 1, razones: [`generaliza ("${generaliza.marcador}") sin un dato concreto (cuándo, cuánto)`] };
+    return base(1, `generaliza ("${generaliza.marcador}") sin un dato concreto (cuándo, cuánto)`, { clave: 'nivel.generaliza', datos: { marcador: generaliza.marcador } });
   }
-  const razones = [a.especificidad.length ? `testimonio de primera mano con dato concreto (${a.especificidad.join(', ')})` : 'testimonio de primera mano de un hecho concreto'];
-  if (a.modalidad === 'notas') razones.push('notas del consultor, no literales: máximo N2');
-  return { nivel: 2, razones };
+  const r = a.especificidad.length
+    ? base(2, `testimonio de primera mano con dato concreto (${a.especificidad.join(', ')})`, { clave: 'nivel.testimonio_con_dato', datos: { datos: a.especificidad } })
+    : base(2, 'testimonio de primera mano de un hecho concreto', { clave: 'nivel.testimonio' });
+  if (a.modalidad === 'notas') {
+    r.razones.push('notas del consultor, no literales: máximo N2');
+    r.razonesClave.push({ clave: 'nivel.notas_maximo_n2' });
+  }
+  return r;
 }
 
 export function calcularNiveles(afirmaciones: readonly Afirmacion[], confirmadas: ReadonlySet<string>): Map<string, NivelCalculado> {
@@ -50,7 +61,7 @@ export function calcularNiveles(afirmaciones: readonly Afirmacion[], confirmadas
   const res = new Map<string, NivelCalculado>(
     afirmaciones.map((a) => {
       const b = base.get(a.id)!;
-      return [a.id, { nivel: b.nivel, razones: [...b.razones], pendientes: [], contradicha: false }];
+      return [a.id, { nivel: b.nivel, razones: [...b.razones], razonesClave: [...b.razonesClave], pendientes: [], contradicha: false }];
     }),
   );
 
@@ -75,6 +86,7 @@ export function calcularNiveles(afirmaciones: readonly Afirmacion[], confirmadas
       } else if (sube !== null && sube > r.nivel) {
         r.nivel = sube;
         r.razones.push(sube === 4 ? `documentado por ${y.id} (confirmado por el consultor)` : `corroborado por ${y.id}, de otro rol (confirmado por el consultor)`);
+        r.razonesClave.push({ clave: sube === 4 ? 'nivel.documentado_por' : 'nivel.corroborado_por', datos: { id: y.id } });
       }
     }
   }
@@ -84,13 +96,20 @@ export function calcularNiveles(afirmaciones: readonly Afirmacion[], confirmadas
       const r = res.get(x.id)!;
       r.contradicha = true;
       r.razones.push(`contradicha por ${y.id}`);
+      r.razonesClave.push({ clave: 'nivel.contradicha_por', datos: { id: y.id } });
     }
   }
 
   for (const r of res.values()) {
     const n = r.pendientes.length;
-    if (n === 1) r.razones.push('1 corroboración propuesta espera la confirmación del consultor');
-    if (n > 1) r.razones.push(`${n} corroboraciones propuestas esperan la confirmación del consultor`);
+    if (n === 1) {
+      r.razones.push('1 corroboración propuesta espera la confirmación del consultor');
+      r.razonesClave.push({ clave: 'nivel.una_pendiente' });
+    }
+    if (n > 1) {
+      r.razones.push(`${n} corroboraciones propuestas esperan la confirmación del consultor`);
+      r.razonesClave.push({ clave: 'nivel.varias_pendientes', datos: { n } });
+    }
   }
   return res;
 }

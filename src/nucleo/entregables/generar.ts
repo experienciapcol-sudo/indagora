@@ -22,12 +22,16 @@ function estable(valor: unknown): string {
 // tema, rol y especificidad; desviación, Es/No Es, Weisbord, causas con enunciado y evidencia,
 // juicios, solicitudes, traza), las causas evaluadas, los niveles y el criterio. Cualquier
 // cambio en esos datos invalida lo guardado; el gasto de la vista queda fuera a propósito.
+// Las claves de traducción (razonesClave, cumplidosClave, faltantesClave) quedan fuera: repiten
+// las oraciones y no deben marcar como desactualizado lo ya guardado.
 export function huellaDeEstado(vista: VistaAgente): string {
+  const { cumplidosClave: _c, faltantesClave: _f, ...criterio } = vista.criterio;
+  const niveles = Object.fromEntries(Object.entries(vista.niveles).map(([id, { razonesClave: _r, ...n }]) => [id, n]));
   return estable({
     estado: vista.estado,
     causas: vista.causas,
-    niveles: vista.niveles,
-    criterio: vista.criterio,
+    niveles,
+    criterio,
   });
 }
 

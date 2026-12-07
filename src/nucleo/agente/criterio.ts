@@ -1,7 +1,7 @@
 // Evaluación de causas y criterio de paro. Todo lo calcula el código a partir del estado:
 // el modelo propone juicios con evidencia, pero el nivel de una causa, si queda descartada y
 // si el diagnóstico es defendible se deciden aquí.
-import type { Afirmacion, Nivel, NivelCalculado } from '../tipos';
+import type { Afirmacion, ClaveTexto, Nivel, NivelCalculado } from '../tipos';
 import type { Casilla, CausaEvaluada, EstadoAgente, EstadoCriterio } from './tipos';
 
 // Filas contra las que se prueba una causa: la especificación en la ruta aguda, las casillas
@@ -91,44 +91,64 @@ const FALTA_DESVIACION = 'Falta enunciar la desviación (qué se esperaba y qué
 export function criterioDeParo(e: EstadoAgente, causas: readonly CausaEvaluada[]): EstadoCriterio {
   const cumplidos: string[] = [];
   const faltantes: string[] = [];
-  const revisar = (ok: boolean, si: string, no: string) => (ok ? cumplidos : faltantes).push(ok ? si : no);
+  const cumplidosClave: ClaveTexto[] = [];
+  const faltantesClave: ClaveTexto[] = [];
+  // Cada oración va con su clave en la lista paralela; la oración no cambia (la lee el decisor).
+  const revisar = (ok: boolean, si: string, no: string, claveSi: ClaveTexto, claveNo: ClaveTexto) => {
+    (ok ? cumplidos : faltantes).push(ok ? si : no);
+    (ok ? cumplidosClave : faltantesClave).push(ok ? claveSi : claveNo);
+  };
 
   const sinLeer = e.fuentes.filter((f) => !e.lecturas[f.id]).map((f) => f.id);
-  revisar(sinLeer.length === 0, 'Todas las fuentes entregadas están leídas', `Faltan fuentes por leer: ${sinLeer.join(', ')}`);
+  revisar(sinLeer.length === 0, 'Todas las fuentes entregadas están leídas', `Faltan fuentes por leer: ${sinLeer.join(', ')}`,
+    { clave: 'criterio.fuentes_leidas' }, { clave: 'criterio.fuentes_sin_leer', datos: { ids: sinLeer } });
 
   const d = e.desviacion;
-  revisar(!!d && llena(d.ocurre) && llena(d.esperado), 'La desviación está enunciada con evidencia', FALTA_DESVIACION);
+  revisar(!!d && llena(d.ocurre) && llena(d.esperado), 'La desviación está enunciada con evidencia', FALTA_DESVIACION,
+    { clave: 'criterio.desviacion_enunciada' }, { clave: 'criterio.falta_desviacion' });
 
   if (e.seleccion?.ruta === 'cronica') {
-    revisar((e.weisbord ?? []).some((h) => h.estado === 'brecha'), 'El barrido de Weisbord encontró brechas con evidencia', 'Falta barrer las seis casillas de Weisbord con evidencia');
+    revisar((e.weisbord ?? []).some((h) => h.estado === 'brecha'), 'El barrido de Weisbord encontró brechas con evidencia', 'Falta barrer las seis casillas de Weisbord con evidencia',
+      { clave: 'criterio.weisbord_con_brechas' }, { clave: 'criterio.falta_weisbord' });
   } else {
     const contrastadas = (e.esNoEs ?? []).filter((f) => llena(f.es) && llena(f.noEs)).length;
-    revisar(contrastadas >= 2, `La especificación Es/No Es tiene ${contrastadas} filas con contraste`, 'Falta una especificación Es/No Es con al menos 2 filas que tengan lo que es y lo que no es');
+    revisar(contrastadas >= 2, `La especificación Es/No Es tiene ${contrastadas} filas con contraste`, 'Falta una especificación Es/No Es con al menos 2 filas que tengan lo que es y lo que no es',
+      { clave: 'criterio.esnoes_filas', datos: { n: contrastadas } }, { clave: 'criterio.falta_esnoes' });
   }
 
-  revisar(causas.length > 0, `Hay ${causas.length} causas posibles`, 'Faltan causas posibles');
+  revisar(causas.length > 0, `Hay ${causas.length} causas posibles`, 'Faltan causas posibles',
+    { clave: 'criterio.hay_causas', datos: { n: causas.length } }, { clave: 'criterio.faltan_causas' });
   const sinProbar = causas.filter((c) => c.estado === 'sin_probar').map((c) => c.id);
-  if (causas.length > 0) revisar(sinProbar.length === 0, 'Todas las causas están probadas contra la especificación', `Faltan causas por probar: ${sinProbar.join(', ')}`);
+  if (causas.length > 0) {
+    revisar(sinProbar.length === 0, 'Todas las causas están probadas contra la especificación', `Faltan causas por probar: ${sinProbar.join(', ')}`,
+      { clave: 'criterio.causas_probadas' }, { clave: 'criterio.causas_sin_probar', datos: { ids: sinProbar } });
+  }
 
   const p = causas.find((c) => c.principal) ?? null;
-  revisar(!!p, `${p?.id} explica todas las filas con evidencia`, 'Ninguna causa explica todas las filas con evidencia');
+  revisar(!!p, `${p?.id} explica todas las filas con evidencia`, 'Ninguna causa explica todas las filas con evidencia',
+    { clave: 'criterio.principal_explica', datos: { causa: p?.id ?? '' } }, { clave: 'criterio.ninguna_explica' });
   if (p) {
     revisar(
       p.nivel >= 3,
       `${p.id} tiene N${p.nivel}`,
       `${p.id} tiene N${p.nivel}: falta corroborarla con otro rol (N3) o con un documento (N4)`,
+      { clave: 'criterio.principal_nivel', datos: { causa: p.id, nivel: p.nivel } },
+      { clave: 'criterio.principal_nivel_bajo', datos: { causa: p.id, nivel: p.nivel } },
     );
-    revisar(p.contradicciones.length === 0, `Sin contradicciones abiertas en la evidencia de ${p.id}`, `Contradicciones sin resolver en la evidencia de ${p.id}: ${p.contradicciones.join(', ')}`);
+    revisar(p.contradicciones.length === 0, `Sin contradicciones abiertas en la evidencia de ${p.id}`, `Contradicciones sin resolver en la evidencia de ${p.id}: ${p.contradicciones.join(', ')}`,
+      { clave: 'criterio.sin_contradicciones', datos: { causa: p.id } }, { clave: 'criterio.contradicciones', datos: { causa: p.id, ids: p.contradicciones } });
   }
 
   const abiertas = causas.filter((c) => !c.principal && c.estado !== 'descartada' && !c.verificacion).map((c) => c.id);
   if (causas.length > 0) {
-    revisar(abiertas.length === 0, 'Las demás causas están descartadas o tienen verificación diseñada', `Falta descartar o diseñar la verificación de: ${abiertas.join(', ')}`);
+    revisar(abiertas.length === 0, 'Las demás causas están descartadas o tienen verificación diseñada', `Falta descartar o diseñar la verificación de: ${abiertas.join(', ')}`,
+      { clave: 'criterio.otras_resueltas' }, { clave: 'criterio.otras_abiertas', datos: { ids: abiertas } });
   }
 
   const vacias = casillas(e).filter((c) => llena(c) && c.evidencia.length === 0).length;
-  revisar(vacias === 0, 'Ninguna casilla llena sin oración', `${vacias} casillas llenas sin oración`);
+  revisar(vacias === 0, 'Ninguna casilla llena sin oración', `${vacias} casillas llenas sin oración`,
+    { clave: 'criterio.casillas_con_oracion' }, { clave: 'criterio.casillas_sin_oracion', datos: { n: vacias } });
 
   const principalValida = !!p && p.nivel >= 3 && p.contradicciones.length === 0;
-  return { cumplido: faltantes.length === 0, principal: principalValida ? p!.id : null, cumplidos, faltantes };
+  return { cumplido: faltantes.length === 0, principal: principalValida ? p!.id : null, cumplidos, faltantes, cumplidosClave, faltantesClave };
 }
