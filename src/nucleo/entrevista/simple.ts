@@ -1,6 +1,7 @@
 // Palabras simples para la pantalla y el informe, en español y en inglés. El código arma claves;
 // aquí viven sus textos. Nunca se dice "verificado": un nivel dice de dónde viene la evidencia.
 import type { Nivel } from '../tipos';
+import { TEXTOS_NUCLEO } from './claves-nucleo';
 import type { ClaveTexto, EstadoHerramienta, IdCasilla, IdHerramienta, Idioma } from './tipos';
 
 export const NOMBRE_HERRAMIENTA: Record<Idioma, Record<IdHerramienta, string>> = {
@@ -137,8 +138,9 @@ export const RAZONES: Record<Idioma, Record<string, string>> = {
   },
 };
 
+// Busca primero en las razones de la entrevista y luego en las claves del núcleo protegido.
 export function textoRazon(r: ClaveTexto, idioma: Idioma): string {
-  const plantilla = RAZONES[idioma][r.clave] ?? r.clave;
+  const plantilla = RAZONES[idioma][r.clave] ?? TEXTOS_NUCLEO[idioma][r.clave] ?? r.clave;
   return plantilla.replace(/\{(\w+)\}/g, (_, k: string) => {
     const v = r.datos?.[k];
     return Array.isArray(v) ? v.join(', ') : v === undefined ? '' : String(v);
