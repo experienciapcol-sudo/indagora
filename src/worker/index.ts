@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { rutasAgente } from "./rutas/agente";
+import { rutasCaso } from "./rutas/caso";
 import { rutasEntregables } from "./rutas/entregables";
 import { rutasLaboratorio } from "./rutas/laboratorio";
 import { rutasAnalizar } from "./rutas/analizar";
@@ -26,6 +27,7 @@ app.use("/api/*", conSesion);
 app.route("/api", rutasGasto);
 app.route("/api", rutasAnalizar);
 app.route("/api", rutasAgente);
+app.route("/api", rutasCaso);
 app.route("/api", rutasEntregables);
 app.route("/api", rutasLaboratorio);
 
