@@ -11,6 +11,7 @@ import {
   listoParaDiagnosticar,
   pasoAlCargar,
   pasoMaximo,
+  pasosHechos,
   pasosLegibles,
   resumenMovil,
   rolesDe,
@@ -107,19 +108,32 @@ describe('diagnóstico', () => {
   it('junta cada decisión con su resultado o su rechazo', () => {
     const traza = [
       { n: 1, paso: 1, tipo: 'decision', accion: 'leer_fuentes', justificacion: 'j', punteros: [], parametros: '', por: 'codigo' },
-      { n: 2, paso: 1, tipo: 'resultado', accion: 'leer_fuentes', resumen: 'leídas', costoUsd: 0, ms: 1, demo: true },
+      { n: 2, paso: 1, tipo: 'rechazo', origen: 'evidencia', accion: 'leer_fuentes', motivo: 'id_inexistente', detalle: 'casilla vacía' },
+      { n: 21, paso: 1, tipo: 'resultado', accion: 'leer_fuentes', resumen: 'leídas', costoUsd: 0, ms: 1, demo: true },
       { n: 3, paso: 2, tipo: 'decision', accion: 'proponer_intervencion', justificacion: 'j2', punteros: [], parametros: '' },
       { n: 4, paso: 2, tipo: 'rechazo', origen: 'guarda', accion: 'proponer_intervencion', motivo: 'nivel_insuficiente', detalle: 'falta N3', clave: 'guarda.nivel_insuficiente', datos: { causa: 'C1' } },
       { n: 5, paso: 3, tipo: 'fin', motivo: 'criterio', detalle: '' },
     ] as EventoTraza[];
     expect(pasosLegibles(traza)).toEqual([
-      { tipo: 'accion', n: 1, accion: 'leer_fuentes', porCodigo: true, aprobado: true, justificacion: 'j', resumen: 'leídas', rechazo: null, razon: null },
+      { tipo: 'accion', n: 1, accion: 'leer_fuentes', porCodigo: true, aprobado: true, justificacion: 'j', resumen: 'leídas', rechazo: null, notas: [{ detalle: 'casilla vacía', razon: null }], razon: null },
       {
-        tipo: 'accion', n: 3, accion: 'proponer_intervencion', porCodigo: false, aprobado: false, justificacion: 'j2', resumen: null, razon: null,
+        tipo: 'accion', n: 3, accion: 'proponer_intervencion', porCodigo: false, aprobado: false, justificacion: 'j2', resumen: null, razon: null, notas: [],
         rechazo: { detalle: 'falta N3', razon: { clave: 'guarda.nivel_insuficiente', datos: { causa: 'C1' } } },
       },
       { tipo: 'fin', n: 5, motivo: 'criterio' },
     ]);
+  });
+
+  it('marca como hechos solo los pasos que ocurrieron', () => {
+    const v = (p: Parameters<typeof vista>[0], docs = false) => {
+      const x = vista(p);
+      (x.agente.estado as unknown as { fuentes: unknown[] }).fuentes = docs ? [{ tipo: 'documento' }] : [];
+      return x;
+    };
+    expect([...pasosHechos(null, false)]).toEqual([]);
+    expect([...pasosHechos(v({ entrevistas: [{ fuente: 'E1', cerrada: true }] }), false)]).toEqual([1, 2, 3]);
+    expect([...pasosHechos(v({ entrevistas: [{ fuente: 'E1', cerrada: true }, { fuente: 'E2', cerrada: true }], terminado: true }), true)]).toEqual([1, 2, 3, 4, 5, 6]);
+    expect([...pasosHechos(v({ entrevistas: [{ fuente: 'E1', cerrada: true }] }, true), false)]).toEqual([1, 2, 3, 4]);
   });
 
   it('ordena las causas en las seis familias', () => {

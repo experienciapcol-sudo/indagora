@@ -141,8 +141,21 @@ export interface RechazoLegible {
   razon: ClaveTexto | null; // la misma razón como clave, para traducirla
 }
 
+// Una guarda (o un error) rechaza la acción entera. Un rechazo de evidencia o del verificador
+// solo vacía una parte (una casilla sin oración que la sostenga): la acción sigue y se anota.
 export type PasoLegible =
-  | { tipo: 'accion'; n: number; accion: Accion; porCodigo: boolean; aprobado: boolean | null; justificacion: string; resumen: string | null; rechazo: RechazoLegible | null; razon: ClaveTexto | null }
+  | {
+      tipo: 'accion';
+      n: number;
+      accion: Accion;
+      porCodigo: boolean;
+      aprobado: boolean | null;
+      justificacion: string;
+      resumen: string | null;
+      rechazo: RechazoLegible | null;
+      notas: RechazoLegible[];
+      razon: ClaveTexto | null;
+    }
   | { tipo: 'rechazo'; n: number; accion: Accion | null; rechazo: RechazoLegible }
   | { tipo: 'fin'; n: number; motivo: Terminado['motivo'] };
 
@@ -155,23 +168,39 @@ const rechazoDe = (ev: Extract<EventoTraza, { tipo: 'rechazo' | 'error' }>): Rec
 export function pasosLegibles(traza: readonly EventoTraza[]): PasoLegible[] {
   const salida: PasoLegible[] = [];
   let abierta: Extract<PasoLegible, { tipo: 'accion' }> | null = null;
+  const cerrar = (aprobado: boolean) => {
+    if (abierta) abierta.aprobado = aprobado;
+    abierta = null;
+  };
   for (const ev of traza) {
     if (ev.tipo === 'decision') {
-      abierta = { tipo: 'accion', n: ev.n, accion: ev.accion, porCodigo: ev.por === 'codigo', aprobado: null, justificacion: ev.justificacion, resumen: null, rechazo: null, razon: ev.razonClave ?? null };
+      abierta = { tipo: 'accion', n: ev.n, accion: ev.accion, porCodigo: ev.por === 'codigo', aprobado: null, justificacion: ev.justificacion, resumen: null, rechazo: null, notas: [], razon: ev.razonClave ?? null };
       salida.push(abierta);
     } else if (ev.tipo === 'resultado' && abierta && abierta.accion === ev.accion) {
-      abierta.aprobado = true;
       abierta.resumen = ev.resumen || null;
-      abierta = null;
-    } else if (ev.tipo === 'rechazo' || ev.tipo === 'error') {
-      if (abierta && abierta.aprobado === null && (ev.accion === null || ev.accion === abierta.accion)) {
-        abierta.aprobado = false;
-        abierta.rechazo = rechazoDe(ev);
-        abierta = null;
-      } else if (ev.tipo === 'rechazo') salida.push({ tipo: 'rechazo', n: ev.n, accion: ev.accion, rechazo: rechazoDe(ev) });
-    } else if (ev.tipo === 'fin') salida.push({ tipo: 'fin', n: ev.n, motivo: ev.motivo });
+      cerrar(true);
+    } else if (ev.tipo === 'rechazo' && ev.origen !== 'guarda' && abierta) {
+      abierta.notas.push(rechazoDe(ev));
+    } else if ((ev.tipo === 'rechazo' || ev.tipo === 'error') && abierta && (ev.accion === null || ev.accion === abierta.accion)) {
+      abierta.rechazo = rechazoDe(ev);
+      cerrar(false);
+    } else if (ev.tipo === 'rechazo') salida.push({ tipo: 'rechazo', n: ev.n, accion: ev.accion, rechazo: rechazoDe(ev) });
+    else if (ev.tipo === 'fin') salida.push({ tipo: 'fin', n: ev.n, motivo: ev.motivo });
   }
   return salida;
+}
+
+// Pasos ya hechos, para la marca ✓ de la barra: lo que de verdad ocurrió, no solo lo disponible.
+export function pasosHechos(v: VistaCaso | null, hayEntregables: boolean): Set<NumPaso> {
+  const hechos = new Set<NumPaso>();
+  if (!v) return hechos;
+  const e = v.agente.estado;
+  hechos.add(1);
+  if (v.entrevista.entrevistas[0]?.cerrada) hechos.add(2).add(3);
+  if (v.entrevista.entrevistas.some((x, i) => i > 0 && x.cerrada) || e.fuentes.some((f) => f.tipo === 'documento')) hechos.add(4);
+  if (e.terminado) hechos.add(5);
+  if (hayEntregables) hechos.add(6);
+  return hechos;
 }
 
 // ---- resultados ----

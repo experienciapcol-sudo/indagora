@@ -280,11 +280,28 @@ table.t th{background:var(--sup2);font-weight:600}
 .aviso h3{margin-top:0}
 .aviso .pasos-ag li{border-top-color:rgba(0,0,0,.08)}
 @media print{
-  .chip .cn::before{content:"· "}
+  .chip{display:inline;margin:0 2px}
+  .chip .cn::before{content:" · "}
   .encabezado-impreso{border-bottom:1px solid #999;margin-bottom:10pt}
   .encabezado-impreso h1{margin:0}
   .encabezado-impreso p{margin:2pt 0 0}
   .anexo-tarjeta{break-before:page}
   .ishikawa svg{max-width:100%}
   .ishikawa .halo{stroke:#fff}
+}
+.notas{margin-top:4px;font-size:13px;color:var(--texto3)}
+.notas summary{cursor:pointer}
+.notas ul{margin:4px 0 0;padding-left:18px}
+.chip{white-space:nowrap}
+.ishikawa-lista{display:none;list-style:none;padding:0;margin:6px 0 0;font-size:14px}
+.ishikawa-lista li{padding:4px 0;border-top:1px solid var(--borde)}
+@media (max-width:640px){
+  .tabla-scroll table.t{min-width:600px}
+  .ishikawa svg{display:none}
+  .ishikawa-lista{display:block}
+}
+@media print{
+  .ishikawa svg{display:block!important}
+  .ishikawa-lista{display:none!important}
+  .tabla-scroll table.t{min-width:0}
 }

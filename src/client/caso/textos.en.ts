@@ -18,7 +18,6 @@ export const TEXTOS_CASO_EN: TextosCaso = {
   pasos: {
     etiqueta: 'Diagnosis steps',
     nombres: ['Framing', 'First interview', 'Tools', 'Role interviews', 'Diagnosis', 'Deliverables'],
-    bloqueado: 'Not available yet',
   },
   quien: { tu: 'You', codigo: 'The code', modelo: 'The model' },
 
@@ -177,6 +176,7 @@ export const TEXTOS_CASO_EN: TextosCaso = {
       error: 'The diagnosis stopped because of an error.',
     },
     sinPasos: 'No agent steps yet.',
+    notas: (n: number) => (n === 1 ? 'The code left 1 box empty: it pointed to no real sentence.' : `The code left ${n} boxes empty: they pointed to no real sentence.`),
   },
 
   resultados: {
@@ -246,6 +246,7 @@ export const TEXTOS_CASO_EN: TextosCaso = {
     smartIncompleta: 'The indicator is missing data to be SMART.',
     frecuencias: { diaria: 'daily', semanal: 'weekly', mensual: 'monthly' },
     faltaCriterio: 'What the criterion still asks for',
+    criterioCompleto: 'The stopping criterion is met: it asks for nothing else.',
     rolesSiguientes: 'Whom to interview in the next round',
     frecuencia: 'Frequency',
     pareto: 'Pareto',
@@ -256,7 +257,6 @@ export const TEXTOS_CASO_EN: TextosCaso = {
     },
     preguntas: 'Suggested next round',
     paraQuien: 'For',
-    sinPreguntas: 'No open questions left.',
     noSalio: 'Parts that were not generated',
     subagentes: {
       plan_carriles: 'Three-lane plan',

@@ -9,7 +9,7 @@ import { cambiarIdioma, idioma, type Idioma } from '../idioma';
 import * as api from './api';
 import { ContextoEvidencia, Cita, type EstadoCita } from './Evidencia';
 import { CLAVE_INTRO, Intro } from './Intro';
-import { pasoAlCargar, pasoMaximo, resumenMovil, type DatoChip, type NumPaso } from './logica';
+import { pasoAlCargar, pasoMaximo, pasosHechos, resumenMovil, type DatoChip, type NumPaso } from './logica';
 import { Panel } from './Panel';
 import { PasoDiagnostico } from './PasoDiagnostico';
 import { PasoEncuadre } from './PasoEncuadre';
@@ -111,6 +111,15 @@ export default function AppCaso() {
   useEffect(() => {
     document.body.classList.toggle('panel-abierto', panelAbierto);
   }, [panelAbierto]);
+  // Al redibujar, el chip de la cita abierta puede desaparecer sin avisar: la cita se cierra.
+  useEffect(() => setCita(null), [v, paso]);
+  useEffect(() => {
+    const fuera = (e: PointerEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest('.chip, .tooltip')) setCita(null);
+    };
+    window.addEventListener('pointerdown', fuera);
+    return () => window.removeEventListener('pointerdown', fuera);
+  }, []);
 
   const evidencia = useMemo<ContextoEvidencia>(
     () => ({ porId: new Map((v?.agente.estado.afirmaciones ?? []).map((a) => [a.id, a])), niveles: v?.agente.niveles ?? {}, mostrar, ocultar }),
@@ -219,7 +228,9 @@ export default function AppCaso() {
 
   // ---- dibujo ----
   const max = pasoMaximo(v);
-  const casillaActual = casillaHover ?? ((paso === 2 || paso === 4) && v?.entrevista.entrevistaAbierta ? (v.siguiente?.casilla ?? null) : null);
+  const hechos = pasosHechos(v, !!ent);
+  // En el caso grabado no hay pregunta en curso: solo se resalta la casilla de la pregunta señalada.
+  const casillaActual = casillaHover ?? ((paso === 2 || paso === 4) && v?.entrevista.entrevistaAbierta && !v.entrevista.guion ? (v.siguiente?.casilla ?? null) : null);
   const movil = v ? resumenMovil(v) : { elegidas: 0, porcentaje: 0 };
   const inicial = v?.entrevista.entrevistas[0];
   const ocupadoB = !!ocupado || corriendo || generando;
@@ -321,7 +332,7 @@ export default function AppCaso() {
       <nav className="pasos" aria-label={T.pasos.etiqueta}>
         {T.pasos.nombres.map((nombre, i) => {
           const p = (i + 1) as NumPaso;
-          const hecho = p < max;
+          const hecho = hechos.has(p) && p !== paso;
           return (
             <span key={p} style={{ display: 'contents' }}>
               {i > 0 && (
@@ -334,7 +345,6 @@ export default function AppCaso() {
                 className={`paso${hecho ? ' hecho' : ''}`}
                 aria-current={p === paso ? 'step' : undefined}
                 disabled={p > max || cargando}
-                title={p > max ? T.pasos.bloqueado : undefined}
                 onClick={() => (p === 6 ? void verResultados() : ir(p))}
               >
                 <span className="num">{hecho ? '✓' : p}</span>

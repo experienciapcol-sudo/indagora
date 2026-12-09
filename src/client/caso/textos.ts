@@ -23,7 +23,6 @@ export const TEXTOS_CASO_ES = {
   pasos: {
     etiqueta: 'Pasos del diagnóstico',
     nombres: ['Encuadre', 'Entrevista inicial', 'Herramientas', 'Entrevistas por rol', 'Diagnóstico', 'Entregables'],
-    bloqueado: 'Todavía no disponible',
   },
   quien: { tu: 'Tú', codigo: 'El código', modelo: 'El modelo' },
 
@@ -183,6 +182,7 @@ export const TEXTOS_CASO_ES = {
       error: 'El diagnóstico se detuvo por un error.',
     } satisfies Record<Terminado['motivo'], string>,
     sinPasos: 'Todavía no hay pasos del agente.',
+    notas: (n: number) => n === 1 ? 'El código dejó vacía 1 casilla: no señalaba una oración real.' : `El código dejó vacías ${n} casillas: no señalaban una oración real.`,
   },
 
   resultados: {
@@ -252,6 +252,7 @@ export const TEXTOS_CASO_ES = {
     smartIncompleta: 'Al indicador le faltan datos para ser SMART.',
     frecuencias: { diaria: 'diaria', semanal: 'semanal', mensual: 'mensual' },
     faltaCriterio: 'Lo que el criterio todavía pide',
+    criterioCompleto: 'El criterio de paro se cumple: no pide nada más.',
     rolesSiguientes: 'A quién entrevistar en la siguiente ronda',
     frecuencia: 'Frecuencia',
     pareto: 'Pareto',
@@ -262,7 +263,6 @@ export const TEXTOS_CASO_ES = {
     } satisfies Record<MotivoSinPareto, string>,
     preguntas: 'Siguiente ronda sugerida',
     paraQuien: 'Para',
-    sinPreguntas: 'No quedan preguntas abiertas.',
     noSalio: 'Partes que no se generaron',
     subagentes: {
       plan_carriles: 'Plan en tres carriles',

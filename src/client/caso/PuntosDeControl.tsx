@@ -49,6 +49,16 @@ export function ListaPasos({ pasos }: { pasos: readonly PasoLegible[] }) {
               <div className="resp-corta">{p.porCodigo && p.razon ? textoRazon(p.razon, idioma) : p.justificacion}</div>
               {p.rechazo && <div className="resp-corta rechazo">{textoRechazo(p.rechazo)}</div>}
               {p.aprobado && p.resumen && idioma === 'es' && <div className="resp-corta">{p.resumen}</div>}
+              {p.notas.length > 0 && (
+                <details className="notas">
+                  <summary>{T.notas(p.notas.length)}</summary>
+                  <ul>
+                    {p.notas.map((x, i) => (
+                      <li key={i}>{textoRechazo(x)}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
           </li>
         );

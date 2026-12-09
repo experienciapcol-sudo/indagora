@@ -90,7 +90,7 @@ export function Resultados({ v, respuesta, generando, onRegenerar, onDiagnostico
         <p className="causa">{ent.resumen?.queEncontramos ?? principal?.enunciado ?? T.sinPrincipal}</p>
         {principal && principalEv && (
           <div className="solidez">
-            <EtiquetaNivel nivel={principalEv.nivel} />
+            <EtiquetaNivel nivel={principalEv.nivel} corto />
             <span>{T.solidez(principalEv.nivel, roles)}</span>
             <span>
               <Chips ids={principal.evidencia} />
@@ -381,7 +381,7 @@ export function Resultados({ v, respuesta, generando, onRegenerar, onDiagnostico
               ))}
             </ul>
           ) : (
-            <p className="micro">{T.sinPreguntas}</p>
+            <p className="micro">{T.criterioCompleto}</p>
           )}
           {v.sugerencias.roles.length > 0 && (
             <p>
@@ -511,6 +511,15 @@ function IshikawaSvg({ causas, evaluadas, espinas, cabeza }: { causas: readonly 
           );
         })}
       </svg>
+      {/* En celular el SVG no se lee: la misma información como lista por familia. */}
+      <ul className="ishikawa-lista">
+        {grupos.map((g) => (
+          <li key={g.espina}>
+            <b>{TEXTOS_CASO.espinas[g.espina]}</b>
+            {g.causas.length === 0 ? ' —' : g.causas.map((c) => ` · ${c.id} N${c.nivel}${c.principal ? ' ★' : c.estado === 'descartada' ? ' ✕' : c.estado === 'explica_todo' ? '' : ' ?'}`).join('')}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
