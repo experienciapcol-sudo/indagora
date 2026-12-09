@@ -54,9 +54,12 @@ export interface Reserva {
 // cota superior, así el gasto nunca queda por debajo de lo que pudo costar.
 const VENCE_RESERVA = '-15 minutes';
 
+// Prefijo de subtope: 'lab:' (por sesión) o 'sub_plan_carriles:<uuid del caso>:' (por parte y caso).
+const PREFIJO_SUBTOPE = /^[a-z_]+:(?:[0-9a-f-]{36}:)?$/;
+
 export async function reservar(db: D1Database, r: Reserva, topes: Topes): Promise<void> {
   if (!Number.isFinite(r.estimadoUsd) || r.estimadoUsd < 0) throw new Error(`Costo estimado inválido: ${r.estimadoUsd}`);
-  if (r.subtope && (!Number.isFinite(r.subtope.usd) || r.subtope.usd < 0 || !/^[a-z]+:$/.test(r.subtope.prefijo))) throw new Error(`Subtope inválido: ${JSON.stringify(r.subtope)}`);
+  if (r.subtope && (!Number.isFinite(r.subtope.usd) || r.subtope.usd < 0 || !PREFIJO_SUBTOPE.test(r.subtope.prefijo))) throw new Error(`Subtope inválido: ${JSON.stringify(r.subtope)}`);
   // El subtope solo limita a las llamadas de su propio propósito.
   const sub = r.subtope && r.proposito.startsWith(r.subtope.prefijo) ? r.subtope : null;
   // batch corre como una transacción: el total global solo sube si la reserva entró.

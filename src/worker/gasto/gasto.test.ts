@@ -90,3 +90,23 @@ describe('reservar y cerrar', () => {
     await expect(reservar(db, reserva('a', 's1', 0.0001), { sesionUsd: 0, globalUsd: 0 })).rejects.toBeInstanceOf(TopeAlcanzado);
   });
 });
+
+describe('subtope por parte y por caso', () => {
+  const caso = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
+  const sub = (id: string, c: string, usd: number) => ({ id, sesion: 's1', modelo: 'm', proposito: `sub_resumen:${c}:llamada`, estimadoUsd: usd, subtope: { prefijo: `sub_resumen:${c}:`, usd: 0.01 } });
+
+  it('cada caso tiene su propio subtope dentro de la misma sesión', async () => {
+    const db = d1Falsa();
+    await reservar(db, sub('a', caso(1), 0.008), topes);
+    const error = await reservar(db, sub('b', caso(1), 0.004), topes).catch((e) => e);
+    expect(error).toBeInstanceOf(TopeAlcanzado);
+    expect(error.alcance).toBe('subtope');
+    await expect(reservar(db, sub('c', caso(2), 0.008), topes)).resolves.toBeUndefined();
+  });
+
+  it('rechaza prefijos mal formados', async () => {
+    const db = d1Falsa();
+    const mala = { ...sub('a', caso(1), 0.001), subtope: { prefijo: 'sub resumen:', usd: 0.01 } };
+    await expect(reservar(db, mala, topes)).rejects.toThrow(/Subtope inválido/);
+  });
+});
