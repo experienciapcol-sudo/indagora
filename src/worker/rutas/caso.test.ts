@@ -8,6 +8,7 @@ import { d1Falsa } from '../gasto/d1-falsa';
 import { MODELOS_POR_OMISION } from '../../config/models';
 import type { EventoTraza } from '../../nucleo/agente/tipos';
 import type { VistaCaso } from '../../nucleo/entrevista/vista';
+import type { EntregablesGuiados } from '../../nucleo/entregables/tipos';
 import { ENCUADRE_TALLER } from '../../nucleo/casos/taller.guion';
 import { metaDelTaller } from '../agente/meta-taller.fixture';
 
@@ -90,7 +91,19 @@ describe('caso guiado: guion del taller', () => {
     expect(r.vista.entrevista.paso).toBe('diagnostico');
     expect(estado.presupuesto.usd).toBeGreaterThan(0);
     expect(estado.presupuesto.usd).toBeLessThanOrEqual(estado.presupuesto.usdMax);
-  });
+
+    // Entregables: los subagentes corren al terminar; con la misma huella se devuelve lo guardado.
+    const ent = await pedir('POST', `/api/caso/${id}/entregables`);
+    expect(ent.status).toBe(200);
+    const { entregables } = (await ent.json()) as { entregables: EntregablesGuiados };
+    expect(entregables).toMatchObject({ version: 2, agenteId: id, plan: { causa: 'C1' }, resumen: { queSigue: 'Acordar plazos con el proveedor.' } });
+    expect(Object.values(entregables.plan!.carriles).every((x) => x.length === 1)).toBe(true);
+    const llamadas = vi.mocked(fetch).mock.calls.length;
+    const otra = (await (await pedir('POST', `/api/caso/${id}/entregables`)).json()) as { entregables: EntregablesGuiados };
+    expect(otra.entregables.generadoEn).toBe(entregables.generadoEn);
+    expect(vi.mocked(fetch).mock.calls.length).toBe(llamadas);
+    expect(await (await pedir('GET', `/api/caso/${id}/entregables`)).json()).toMatchObject({ desactualizado: false });
+  }, 30_000); // corre el caso completo y los subagentes
 
   it('en DEMO_MODE sin corrida grabada no llama a la API y lo avisa', async () => {
     const f = metaDelTaller();
@@ -155,6 +168,8 @@ describe('caso guiado: entrevista propia', () => {
     expect((await pedir('POST', `/api/caso/${id}/pregunta`, { ...pregunta, estado: 'respondida' })).status).toBe(400); // sin respuesta
     expect((await pedir('POST', `/api/caso/${id}/pregunta`, { ...pregunta, casilla: 'inventada.x', estado: 'saltada' })).status).toBe(400);
     expect((await pedir('POST', `/api/caso/${id}/diagnostico/paso`)).status).toBe(409); // entrevista abierta
+    expect((await pedir('POST', `/api/caso/${id}/entregables`)).status).toBe(409); // el diagnóstico no termina
+    expect((await pedir('GET', `/api/caso/${id}/entregables`)).status).toBe(404);
     expect((await pedir('POST', `/api/caso/${id}/documento`, { titulo: 'Registro', texto: 'Algo' })).status).toBe(409);
 
     const ajeno = cliente(amb);

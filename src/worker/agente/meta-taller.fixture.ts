@@ -18,6 +18,8 @@ function idsDelEsquema(schema: unknown): Set<string> {
   return ids;
 }
 
+const deAfirmaciones = (hay: Set<string>) => [...hay].filter((id) => /^[ED]\d-A\d{2}$/.test(id));
+
 const responder = (datos: unknown) =>
   new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(datos) } }], usage: { prompt_tokens: 2000, completion_tokens: 500 } }), { status: 200 });
 
@@ -89,6 +91,20 @@ export function metaDelTaller(guion: object[] = [], otras: Record<string, unknow
             { causa: 'C2', fila: 'R2', veredicto: 'explica', razon: 'Sin evidencia', evidencia: [] },
           ],
         });
+      case 'sub_plan_carriles': {
+        const ids = deAfirmaciones(hay);
+        return responder({ acciones: (['interina', 'correctiva', 'preventiva'] as const).map((tipo, i) => ({ tipo, texto: `Acción ${tipo}`, responsable: 'otro', plazo: 'un_mes', esfuerzo: 'medio', punteros: ids.slice(i % ids.length, (i % ids.length) + 1) })) });
+      }
+      case 'sub_cinco_porques':
+        return responder({ cadena: [{ pregunta: '¿Por qué?', respuesta: 'Porque el proveedor tarda', punteros: deAfirmaciones(hay).slice(0, 1) }] });
+      case 'sub_campo_fuerzas':
+        return responder({ fuerzas: [{ sentido: 'impulsa', texto: 'El registro mide el plazo', intensidad: 'alta', punteros: deAfirmaciones(hay).slice(0, 1) }] });
+      case 'sub_indicadores':
+        return responder({ indicadores: [{ nombre: 'Plazo de herraje', definicion: 'Días de entrega', formula: 'días / pedidos', unidad: 'días', linea_base: null, meta: 'Bajar el plazo en tres meses', plazo: 'tres meses', frecuencia: 'semanal', responsable: 'Compras', punteros: deAfirmaciones(hay).slice(0, 1) }] });
+      case 'sub_resumen':
+        return responder({ queEncontramos: 'El herraje del proveedor nuevo atrasa los muebles.', queDescartamos: 'Que el personal trabaje lento.', queSigue: 'Acordar plazos con el proveedor.' });
+      case 'sub_verificacion_pdsa':
+        return responder({ verificaciones: [] });
       default:
         throw new Error(`Esquema inesperado: ${nombre}`);
     }

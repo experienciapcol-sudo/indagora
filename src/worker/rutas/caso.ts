@@ -10,6 +10,8 @@
 //   POST /api/caso/:id/documento           agrega un documento y corre el punto de control
 //   POST /api/caso/:id/confirmar           confirma o retira una corroboración
 //   POST /api/caso/:id/diagnostico/paso    un paso del diagnóstico (decide el modelo)
+//   POST /api/caso/:id/entregables         corre los subagentes (o devuelve lo guardado si nada cambió)
+//   GET  /api/caso/:id/entregables         lo guardado, con aviso si el caso cambió después
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { agregarFuente, crearEstado, PRESUPUESTO_CASO } from '../../nucleo/agente/estado';
@@ -27,6 +29,10 @@ import { crearCaso, existeAgente, guardarCaso, leerCaso, soltarCandado, tomarCan
 import { darPaso } from '../agente/bucle';
 import { aplicarConfirmacion } from '../agente/confirmar';
 import { cerrarConPuntoDeControl } from '../agente/puntos';
+import { guardarEntregables, leerEntregablesGuiados } from '../entregables/almacenEntregables';
+import { correrSubagentes } from '../subagentes/correr';
+import { vistaDe } from '../../nucleo/agente/estado';
+import { huellaDeEstado } from '../../nucleo/entregables/generar';
 import { resumen } from '../gasto/gasto';
 import { dentroDelLimite } from '../gasto/limite';
 import { publicarGrabaciones } from '../meta/cliente';
@@ -35,6 +41,7 @@ import { ipDe, type Ambiente } from './sesion';
 const LIMITE_CASOS = { llamadas: 10, periodoS: 60 };
 const LIMITE_PASOS = { llamadas: 30, periodoS: 60 };
 const LIMITE_PREGUNTAS = { llamadas: 60, periodoS: 60 };
+const LIMITE_ENTREGABLES = { llamadas: 10, periodoS: 60 };
 const MAX_ENTREVISTAS = 8;
 const MAX_DOCUMENTOS = 4;
 const ID = /^[0-9a-f-]{36}$/;
@@ -258,4 +265,38 @@ rutasCaso.post('/caso/:id/diagnostico/paso', async (c) => {
     if (f.estado.terminado?.motivo === 'criterio' && nuevos.some((ev) => ev.tipo === 'fin')) await publicarGrabaciones(c.env.DB, f.estado.id);
     return nuevos;
   });
+});
+
+const huellaDe = async (c: C, f: FilaCaso) => huellaDeEstado(vistaDe(f.estado, await resumen(c.env.DB, c.get('sesion'))));
+
+rutasCaso.post('/caso/:id/entregables', async (c) => {
+  const id = c.req.param('id');
+  const sesion = c.get('sesion');
+  const db = c.env.DB;
+  if (!ID.test(id)) return noExiste(c);
+  if (!(await dentroDelLimite(db, `caso-entregables:${ipDe(c)}`, LIMITE_ENTREGABLES))) return c.json({ error: 'Demasiadas generaciones seguidas; espera un minuto.' }, 429);
+  if (!(await tomarCandado(db, id, sesion))) return (await existeAgente(db, id, sesion)) ? c.json({ error: 'Hay un paso en curso para este caso.' }, 409) : noExiste(c);
+  try {
+    const f = await leerCaso(db, id, sesion);
+    if (!f) return noExiste(c);
+    if (!f.estado.terminado) return c.json({ error: 'El diagnóstico todavía no termina.' }, 409);
+    const vistaAgente = vistaDe(f.estado, await resumen(db, sesion));
+    const guardados = await leerEntregablesGuiados(db, id);
+    if (guardados && guardados.huellaEstado === huellaDeEstado(vistaAgente) && c.req.query('regenerar') !== '1') return c.json({ entregables: guardados, desactualizado: false });
+    const entregables = await correrSubagentes({ env: c.env, db }, sesion, vistaAgente, f.entrevista.encuadre);
+    await guardarEntregables(db, entregables);
+    if (f.estado.terminado.motivo === 'criterio') await publicarGrabaciones(db, id);
+    return c.json({ entregables, desactualizado: false });
+  } finally {
+    await soltarCandado(db, id, sesion);
+  }
+});
+
+rutasCaso.get('/caso/:id/entregables', async (c) => {
+  const id = c.req.param('id');
+  const f = ID.test(id) ? await leerCaso(c.env.DB, id, c.get('sesion')) : null;
+  if (!f) return noExiste(c);
+  const entregables = await leerEntregablesGuiados(c.env.DB, id);
+  if (!entregables) return c.json({ error: 'Todavía no hay entregables para este caso.' }, 404);
+  return c.json({ entregables, desactualizado: entregables.huellaEstado !== (await huellaDe(c, f)) });
 });
