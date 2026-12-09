@@ -243,6 +243,11 @@ export const TEXTOS_CASO_EN: TextosCaso = {
     sinLineaBase: 'no data yet',
     meta: 'Target',
     smartFalta: (f: string) => `Missing: ${f}`,
+    smartIncompleta: 'The indicator is missing data to be SMART.',
+    frecuencias: { diaria: 'daily', semanal: 'weekly', mensual: 'monthly' },
+    faltaCriterio: 'What the criterion still asks for',
+    rolesSiguientes: 'Whom to interview in the next round',
+    frecuencia: 'Frequency',
     pareto: 'Pareto',
     sinPareto: {
       sin_cifras_en_citas: 'There are no figures by reason in the quotes.',

@@ -136,10 +136,20 @@ export function causasPorEspina(
   }));
 }
 
+export interface RechazoLegible {
+  detalle: string; // texto del código, en español: solo se muestra en español
+  razon: ClaveTexto | null; // la misma razón como clave, para traducirla
+}
+
 export type PasoLegible =
-  | { tipo: 'accion'; n: number; accion: Accion; porCodigo: boolean; aprobado: boolean | null; detalle: string; razon: ClaveTexto | null }
-  | { tipo: 'rechazo'; n: number; accion: Accion | null; detalle: string }
+  | { tipo: 'accion'; n: number; accion: Accion; porCodigo: boolean; aprobado: boolean | null; justificacion: string; resumen: string | null; rechazo: RechazoLegible | null; razon: ClaveTexto | null }
+  | { tipo: 'rechazo'; n: number; accion: Accion | null; rechazo: RechazoLegible }
   | { tipo: 'fin'; n: number; motivo: Terminado['motivo'] };
+
+const rechazoDe = (ev: Extract<EventoTraza, { tipo: 'rechazo' | 'error' }>): RechazoLegible => ({
+  detalle: ev.detalle,
+  razon: ev.tipo === 'rechazo' && ev.clave ? { clave: ev.clave, ...(ev.datos ? { datos: ev.datos } : {}) } : null,
+});
 
 // Junta cada decisión con su resultado o su rechazo, para contar el avance en palabras.
 export function pasosLegibles(traza: readonly EventoTraza[]): PasoLegible[] {
@@ -147,22 +157,18 @@ export function pasosLegibles(traza: readonly EventoTraza[]): PasoLegible[] {
   let abierta: Extract<PasoLegible, { tipo: 'accion' }> | null = null;
   for (const ev of traza) {
     if (ev.tipo === 'decision') {
-      abierta = { tipo: 'accion', n: ev.n, accion: ev.accion, porCodigo: ev.por === 'codigo', aprobado: null, detalle: ev.justificacion, razon: ev.razonClave ?? null };
+      abierta = { tipo: 'accion', n: ev.n, accion: ev.accion, porCodigo: ev.por === 'codigo', aprobado: null, justificacion: ev.justificacion, resumen: null, rechazo: null, razon: ev.razonClave ?? null };
       salida.push(abierta);
     } else if (ev.tipo === 'resultado' && abierta && abierta.accion === ev.accion) {
       abierta.aprobado = true;
-      abierta.detalle = ev.resumen || abierta.detalle;
+      abierta.resumen = ev.resumen || null;
       abierta = null;
-    } else if (ev.tipo === 'rechazo') {
+    } else if (ev.tipo === 'rechazo' || ev.tipo === 'error') {
       if (abierta && abierta.aprobado === null && (ev.accion === null || ev.accion === abierta.accion)) {
         abierta.aprobado = false;
-        abierta.detalle = ev.detalle;
+        abierta.rechazo = rechazoDe(ev);
         abierta = null;
-      } else salida.push({ tipo: 'rechazo', n: ev.n, accion: ev.accion, detalle: ev.detalle });
-    } else if (ev.tipo === 'error' && abierta && abierta.aprobado === null) {
-      abierta.aprobado = false;
-      abierta.detalle = ev.detalle;
-      abierta = null;
+      } else if (ev.tipo === 'rechazo') salida.push({ tipo: 'rechazo', n: ev.n, accion: ev.accion, rechazo: rechazoDe(ev) });
     } else if (ev.tipo === 'fin') salida.push({ tipo: 'fin', n: ev.n, motivo: ev.motivo });
   }
   return salida;

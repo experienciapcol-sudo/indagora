@@ -21,6 +21,8 @@ import { ResultadoFuente } from './ResultadoFuente';
 import { afirmacionesListas, descargarJson, previasDe, sinReferenciasA } from './sesion';
 import type { EstadoFuente, EstadosPorFuente } from './sesion';
 import { TEXTOS } from './textos';
+// Al final, como cuando se cargaba desde main.tsx: estos estilos ganan sobre los de cada panel.
+import './estilos.css';
 
 export default function App() {
   const T = TEXTOS;

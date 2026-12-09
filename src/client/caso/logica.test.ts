@@ -109,12 +109,15 @@ describe('diagnóstico', () => {
       { n: 1, paso: 1, tipo: 'decision', accion: 'leer_fuentes', justificacion: 'j', punteros: [], parametros: '', por: 'codigo' },
       { n: 2, paso: 1, tipo: 'resultado', accion: 'leer_fuentes', resumen: 'leídas', costoUsd: 0, ms: 1, demo: true },
       { n: 3, paso: 2, tipo: 'decision', accion: 'proponer_intervencion', justificacion: 'j2', punteros: [], parametros: '' },
-      { n: 4, paso: 2, tipo: 'rechazo', origen: 'guarda', accion: 'proponer_intervencion', motivo: 'nivel_insuficiente', detalle: 'falta N3' },
+      { n: 4, paso: 2, tipo: 'rechazo', origen: 'guarda', accion: 'proponer_intervencion', motivo: 'nivel_insuficiente', detalle: 'falta N3', clave: 'guarda.nivel_insuficiente', datos: { causa: 'C1' } },
       { n: 5, paso: 3, tipo: 'fin', motivo: 'criterio', detalle: '' },
     ] as EventoTraza[];
     expect(pasosLegibles(traza)).toEqual([
-      { tipo: 'accion', n: 1, accion: 'leer_fuentes', porCodigo: true, aprobado: true, detalle: 'leídas', razon: null },
-      { tipo: 'accion', n: 3, accion: 'proponer_intervencion', porCodigo: false, aprobado: false, detalle: 'falta N3', razon: null },
+      { tipo: 'accion', n: 1, accion: 'leer_fuentes', porCodigo: true, aprobado: true, justificacion: 'j', resumen: 'leídas', rechazo: null, razon: null },
+      {
+        tipo: 'accion', n: 3, accion: 'proponer_intervencion', porCodigo: false, aprobado: false, justificacion: 'j2', resumen: null, razon: null,
+        rechazo: { detalle: 'falta N3', razon: { clave: 'guarda.nivel_insuficiente', datos: { causa: 'C1' } } },
+      },
       { tipo: 'fin', n: 5, motivo: 'criterio' },
     ]);
   });
