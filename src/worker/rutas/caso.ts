@@ -141,6 +141,9 @@ const regla = <T>(fn: () => T): T => {
   }
 };
 
+// Dependencias del modelo para un caso: una práctica va en vivo también en DEMO_MODE (decisión del 9 dic).
+const depsDe = (c: C, f: FilaCaso) => ({ env: c.env, db: c.env.DB, enVivo: !!f.entrevista.practica });
+
 const original = (id: string): FuenteEntrada | undefined => CASO_TALLER.fuentes.find((f) => f.id === id);
 const preparado = (id: string | undefined): CasoPreparado | undefined => (id ? CASOS_PREPARADOS.find((x) => x.caso.id === id) : undefined);
 const rolDeFuente = (ent: FilaCaso['entrevista'], fuente: string) => ent.entrevistas.find((x) => x.fuente === fuente)?.rol ?? '';
@@ -236,7 +239,7 @@ rutasCaso.post('/caso/:id/cerrar-entrevista', async (c) => {
     }
     agregarFuente(f.estado, fuente);
     if (ent.paso === 'inicial') ent.paso = 'roles';
-    return cerrarConPuntoDeControl({ env: c.env, db: c.env.DB }, c.get('sesion'), f.estado, ent, abierta);
+    return cerrarConPuntoDeControl(depsDe(c, f), c.get('sesion'), f.estado, ent, abierta);
   });
 });
 
@@ -268,7 +271,7 @@ rutasCaso.post('/caso/:id/documento', async (c) => {
       fuente = { id: `D${documentos + 1}`, tipo: 'documento', rol: titulo, modalidad: 'transcripcion', titulo, entrevistador: null, texto: contenido };
     }
     agregarFuente(f.estado, fuente);
-    return cerrarConPuntoDeControl({ env: c.env, db: c.env.DB }, c.get('sesion'), f.estado, ent, fuente.id);
+    return cerrarConPuntoDeControl(depsDe(c, f), c.get('sesion'), f.estado, ent, fuente.id);
   });
 });
 
@@ -289,7 +292,7 @@ rutasCaso.post('/caso/:id/diagnostico/paso', async (c) => {
     if (f.entrevista.entrevistaAbierta) return c.json({ error: 'Cierra la entrevista abierta antes de seguir con el diagnóstico.' }, 409);
     if (f.estado.fuentes.length === 0) return c.json({ error: 'Primero haz al menos una entrevista.' }, 409);
     f.entrevista.paso = 'diagnostico';
-    const nuevos = await darPaso({ env: c.env, db: c.env.DB }, c.get('sesion'), f.estado, cuerpo.data.indicacion?.trim() || null);
+    const nuevos = await darPaso(depsDe(c, f), c.get('sesion'), f.estado, cuerpo.data.indicacion?.trim() || null);
     // Una corrida del guion que terminó bien se vuelve la grabación de DEMO_MODE.
     if (f.estado.terminado?.motivo === 'criterio' && nuevos.some((ev) => ev.tipo === 'fin')) await publicarGrabaciones(c.env.DB, f.estado.id);
     return nuevos;
@@ -312,7 +315,7 @@ rutasCaso.post('/caso/:id/entregables', async (c) => {
     const vistaAgente = vistaDe(f.estado, await resumen(db, sesion));
     const guardados = await leerEntregablesGuiados(db, id);
     if (guardados && guardados.huellaEstado === huellaDeEstado(vistaAgente) && c.req.query('regenerar') !== '1') return c.json({ entregables: guardados, desactualizado: false });
-    const entregables = await correrSubagentes({ env: c.env, db }, sesion, vistaAgente, f.entrevista.encuadre);
+    const entregables = await correrSubagentes(depsDe(c, f), sesion, vistaAgente, f.entrevista.encuadre);
     await guardarEntregables(db, entregables);
     if (f.estado.terminado.motivo === 'criterio') await publicarGrabaciones(db, id);
     return c.json({ entregables, desactualizado: false });
@@ -331,8 +334,8 @@ rutasCaso.get('/caso/:id/entregables', async (c) => {
 });
 
 // Práctica: la persona de la entrevista abierta responde la pregunta. No guarda nada: la respuesta
-// llena el campo y el consultor decide si la guarda. Sin modelo (DEMO_MODE o subtope del
-// Laboratorio agotado) responde con sus hechos autorizados; si el modelo fuga dos veces, también.
+// llena el campo y el consultor decide si la guarda. Va al modelo también en DEMO_MODE; con el
+// subtope del Laboratorio agotado, o si el modelo fuga dos veces, responde con sus hechos autorizados.
 rutasCaso.post('/caso/:id/simular', async (c) => {
   const cuerpo = peticionSimular.safeParse(await cuerpoDe(c));
   if (!cuerpo.success) return c.json({ error: 'Pregunta inválida: casilla conocida y texto.' }, 400);
@@ -351,9 +354,9 @@ rutasCaso.post('/caso/:id/simular', async (c) => {
   const tipo = tipoDeCasilla(cuerpo.data.casilla);
   const yaDichas = ent.preguntas.filter((q) => q.fuente === abierta && q.respuesta).map((q) => q.respuesta!);
   const sinModelo = () => c.json({ respuesta: respuestaSinModelo(practica.verdad, persona.id, tipo, yaDichas), tipo, sinModelo: true });
-  if (c.env.DEMO_MODE === 'true' || (await gastoLabSesion(c.env.DB, sesion)) >= SUBTOPE_LAB_USD) return sinModelo();
+  if ((await gastoLabSesion(c.env.DB, sesion)) >= SUBTOPE_LAB_USD) return sinModelo();
   const n = ent.preguntas.filter((q) => q.fuente === abierta).length + 1;
-  const r = await responderComoPersona({ env: c.env, db: c.env.DB }, sesion, practica.caso, practica.verdad, persona, tipo, cuerpo.data.texto, `practica:${f.estado.id}:${abierta}:${n}`);
+  const r = await responderComoPersona(depsDe(c, f), sesion, practica.caso, practica.verdad, persona, tipo, cuerpo.data.texto, `practica:${f.estado.id}:${abierta}:${n}`);
   return r.respuesta === null ? sinModelo() : c.json({ respuesta: r.respuesta, tipo, sinModelo: false });
 });
 

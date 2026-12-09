@@ -1,6 +1,7 @@
 // Práctica con una empresa simulada dentro del caso guiado: la persona responde solo con sus
-// hechos autorizados, la causa plantada no sale hasta que el diagnóstico termina, y sin modelo
-// (DEMO_MODE) no se llama a la API.
+// hechos autorizados y la causa plantada no sale hasta que el diagnóstico termina. La práctica va
+// al modelo también en DEMO_MODE (con sus topes); sin presupuesto del Laboratorio, la persona
+// responde sin modelo.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import app from '../index';
 import type { Bindings } from '../env';
@@ -9,6 +10,8 @@ import { MODELOS_POR_OMISION } from '../../config/models';
 import type { VistaCaso } from '../../nucleo/entrevista/vista';
 import { CASOS_PREPARADOS } from '../../nucleo/laboratorio/casos';
 import { guardarCaso, leerCaso } from '../agente/almacen';
+import { cerrar, reservar } from '../gasto/gasto';
+import { SUBTOPE_LAB_USD } from '../laboratorio/simular';
 
 const env = (demo: boolean): Bindings => ({
   DB: d1Falsa(),
@@ -46,7 +49,7 @@ function cliente(amb: Bindings) {
 
 function sinLlamadas() {
   const f = vi.fn(async () => {
-    throw new Error('No debe llamarse a la API en DEMO_MODE');
+    throw new Error('No debe llamarse a la API');
   });
   vi.stubGlobal('fetch', f);
   return f;
@@ -61,6 +64,13 @@ function personaSimulada(respuestas: string[]) {
   });
   vi.stubGlobal('fetch', f);
   return f;
+}
+
+// Gasta todo el subtope del Laboratorio de la sesión, como si la persona ya hubiera respondido mucho.
+async function agotarLaboratorio(amb: Bindings, sesion: string) {
+  const id = crypto.randomUUID();
+  await reservar(amb.DB, { id, sesion, modelo: MODELOS_POR_OMISION.contributor, proposito: 'lab:simular', estimadoUsd: SUBTOPE_LAB_USD }, { sesionUsd: 5, globalUsd: 50 });
+  await cerrar(amb.DB, id, { estado: 'completada', costoUsd: SUBTOPE_LAB_USD });
 }
 
 async function practicaAbierta(amb: Bindings) {
@@ -88,9 +98,19 @@ describe('práctica con empresa simulada', () => {
     expect((await pedir('POST', '/api/caso', { practica: 'lab-no-existe' })).status).toBe(400);
   });
 
-  it('en DEMO_MODE la persona responde con sus hechos autorizados, sin llamar a la API', async () => {
-    const f = sinLlamadas();
+  it('en DEMO_MODE la práctica va al modelo: la persona simulada responde con Contributor', async () => {
+    const f = personaSimulada(['Cada día veo huecos en la agenda porque el paciente no llega.']);
     const { pedir, id } = await practicaAbierta(env(true));
+    const d = (await (await pedir('POST', `/api/caso/${id}/simular`, { casilla: 'desviacion.esperado', texto: '¿Qué debía pasar?' })).json()) as Simulada;
+    expect(d).toEqual({ respuesta: 'Cada día veo huecos en la agenda porque el paciente no llega.', tipo: 'abierta', sinModelo: false });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('con el subtope del Laboratorio agotado responde con sus hechos autorizados, sin llamar a la API', async () => {
+    const f = sinLlamadas();
+    const amb = env(true);
+    const { pedir, id, sesion } = await practicaAbierta(amb);
+    await agotarLaboratorio(amb, sesion());
     const r = await pedir('POST', `/api/caso/${id}/simular`, { casilla: 'desviacion.ocurre', texto: '¿Qué pasó la última vez?' });
     expect(r.status).toBe(200);
     const d = (await r.json()) as Simulada;
@@ -101,7 +121,9 @@ describe('práctica con empresa simulada', () => {
 
   it('no repite lo que la persona ya contó en esta entrevista', async () => {
     sinLlamadas();
-    const { pedir, id } = await practicaAbierta(env(true));
+    const amb = env(true);
+    const { pedir, id, sesion } = await practicaAbierta(amb);
+    await agotarLaboratorio(amb, sesion());
     const primera = (await (await pedir('POST', `/api/caso/${id}/simular`, { casilla: 'desviacion.esperado', texto: '¿Qué debía pasar?' })).json()) as Simulada;
     await pedir('POST', `/api/caso/${id}/pregunta`, { casilla: 'desviacion.esperado', plantilla: 'es:desviacion.esperado', texto: '¿Qué debía pasar?', editada: false, estado: 'respondida', respuesta: primera.respuesta });
     const segunda = (await (await pedir('POST', `/api/caso/${id}/simular`, { casilla: 'desviacion.esperado', texto: '¿Algo más?' })).json()) as Simulada;
@@ -142,10 +164,12 @@ describe('práctica con empresa simulada', () => {
   });
 
   it('el documento del caso se arma de la empresa simulada', async () => {
-    sinLlamadas();
+    const f = sinLlamadas();
     const { pedir, id } = await practicaAbierta(env(true));
     await pedir('POST', `/api/caso/${id}/pregunta`, { casilla: 'desviacion.ocurre', plantilla: 'es:desviacion.ocurre', texto: '¿Qué pasó?', editada: false, estado: 'respondida', respuesta: 'Huecos en la agenda.' });
     await pedir('POST', `/api/caso/${id}/cerrar-entrevista`);
+    // En DEMO_MODE la práctica no busca una grabación: el punto de control intenta ir al modelo.
+    expect(f).toHaveBeenCalled();
     const r = (await (await pedir('POST', `/api/caso/${id}/documento`, { fuente: 'D1' })).json()) as R;
     const doc = r.vista.agente.estado.fuentes.find((x) => x.tipo === 'documento');
     expect(doc?.titulo).toBe('Registro de citas y avisos de marzo');

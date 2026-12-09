@@ -17,6 +17,9 @@ export interface Dependencias {
   fetch?: typeof fetch;
   esperar?: (ms: number) => Promise<void>;
   timeoutMs?: number;
+  // Práctica con empresa simulada: llama al modelo aunque DEMO_MODE esté activo (las preguntas son
+  // libres y no se pueden grabar de antemano). Los topes de sesión, global y del caso siguen igual.
+  enVivo?: boolean;
 }
 
 export interface Mensaje {
@@ -89,7 +92,7 @@ export function esperaDe(retryAfter: string | null): number | null {
 export async function llamarMeta<T>(deps: Dependencias, p: Peticion<T>): Promise<Respuesta<T>> {
   if (!ESFUERZOS.includes(p.esfuerzo)) throw new ErrorMeta(`Esfuerzo de razonamiento inválido: ${String(p.esfuerzo)}`, 'config');
   const modelo = modeloPara(deps.env, p.rol);
-  if (deps.env.DEMO_MODE === 'true') return reproducir(deps.db, p, modelo);
+  if (deps.env.DEMO_MODE === 'true' && !deps.enVivo) return reproducir(deps.db, p, modelo);
 
   const llave = deps.env.META_API_KEY?.trim();
   const base = deps.env.META_API_BASE_URL?.trim().replace(/\/$/, '');
