@@ -107,6 +107,9 @@ export const RAZONES: Record<Idioma, Record<string, string>> = {
     hueco_opinion: 'Solo hay una opinión; falta un caso concreto.',
     hueco_corroborar: 'Lo contó otro rol; si este rol lo confirma, sube de nivel.',
     hueco_mismo_rol: 'Este rol ya lo contó; otro rol podría confirmarlo.',
+    punto_leer: 'Se cerró {fuente}: se lee y se compara con las demás fuentes.',
+    punto_enunciar: 'La desviación está incompleta o le falta fecha o contraste: se vuelve a enunciar.',
+    punto_especificar: 'Hay evidencia nueva para la especificación: se aplica {herramienta}.',
   },
   en: {
     entrada_siempre: 'It is the starting point of every diagnosis.',
@@ -135,6 +138,9 @@ export const RAZONES: Record<Idioma, Record<string, string>> = {
     hueco_opinion: 'There is only an opinion; a concrete case is missing.',
     hueco_corroborar: 'Another role told us; if this role confirms it, the level goes up.',
     hueco_mismo_rol: 'This role already told us; another role could confirm it.',
+    punto_leer: '{fuente} was closed: it is read and compared with the other sources.',
+    punto_enunciar: 'The deviation is incomplete or lacks a date or a contrast: it is stated again.',
+    punto_especificar: 'There is new evidence for the specification: {herramienta} is applied.',
   },
 };
 
@@ -143,6 +149,8 @@ export function textoRazon(r: ClaveTexto, idioma: Idioma): string {
   const plantilla = RAZONES[idioma][r.clave] ?? TEXTOS_NUCLEO[idioma][r.clave] ?? r.clave;
   return plantilla.replace(/\{(\w+)\}/g, (_, k: string) => {
     const v = r.datos?.[k];
+    // Un id de herramienta se muestra con su nombre en el idioma pedido.
+    if (k === 'herramienta' && typeof v === 'string' && v in NOMBRE_HERRAMIENTA[idioma]) return NOMBRE_HERRAMIENTA[idioma][v as IdHerramienta];
     return Array.isArray(v) ? v.join(', ') : v === undefined ? '' : String(v);
   });
 }

@@ -171,8 +171,9 @@ export type OrigenRechazo = 'guarda' | 'evidencia' | 'verificador';
 export type EventoTraza =
   // Lo que el consultor le pidió al agente para ese paso. El código revisa el movimiento igual.
   | { n: number; paso: number; tipo: 'indicacion'; texto: string }
-  | { n: number; paso: number; tipo: 'decision'; accion: Accion; justificacion: string; punteros: string[]; parametros: string }
-  | { n: number; paso: number; tipo: 'rechazo'; origen: OrigenRechazo; accion: Accion | null; motivo: MotivoGuarda | MotivoEvidencia | Rechazo['motivo']; detalle: string }
+  // por: 'codigo' cuando la acción la disparó un punto de control y no el decisor (sin campo = modelo).
+  | { n: number; paso: number; tipo: 'decision'; accion: Accion; justificacion: string; punteros: string[]; parametros: string; por?: 'codigo'; razonClave?: ClaveTexto }
+  | { n: number; paso: number; tipo: 'rechazo'; origen: OrigenRechazo; accion: Accion | null; motivo: MotivoGuarda | MotivoEvidencia | Rechazo['motivo']; detalle: string; clave?: string; datos?: ClaveTexto['datos'] }
   | { n: number; paso: number; tipo: 'resultado'; accion: Accion; resumen: string; costoUsd: number; ms: number; demo: boolean }
   | { n: number; paso: number; tipo: 'fin'; motivo: Terminado['motivo']; detalle: string }
   | { n: number; paso: number; tipo: 'error'; accion: Accion | null; detalle: string };

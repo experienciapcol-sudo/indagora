@@ -5,6 +5,7 @@ import { criterioDeParo, esperaDelConsultor, evaluarCausas } from '../../nucleo/
 import { anotar, firmaDe, leidas, nivelesDe } from '../../nucleo/agente/estado';
 import { revisarDecision } from '../../nucleo/agente/guardas';
 import type { Decision, EstadoAgente, EventoTraza, Terminado } from '../../nucleo/agente/tipos';
+import type { ClaveTexto } from '../../nucleo/tipos';
 import { ErrorAnalisis } from '../analista/analista';
 import { resumen, TopeAlcanzado } from '../gasto/gasto';
 import { ErrorMeta, type Dependencias } from '../meta/cliente';
@@ -27,16 +28,32 @@ function terminar(e: EstadoAgente, motivo: Terminado['motivo'], detalle: string)
 const parametros = (d: Decision) =>
   [d.fuentes.length ? `fuentes: ${d.fuentes.join(', ')}` : '', d.causa ? `causa: ${d.causa}` : '', d.documento ? `documento: ${d.documento}` : ''].filter(Boolean).join('; ');
 
+// Quién elige el movimiento: el decisor (modelo) o un punto de control del código.
+type Eleccion = { decision: Decision; costoUsd: number; demo: boolean; razonClave?: ClaveTexto };
+type Elegir = (x: Contexto) => Promise<Eleccion>;
+
 // Modifica `e` y devuelve los eventos nuevos de la traza. `indicacion`: lo que el consultor le
 // pide al agente para este paso; el movimiento que salga pasa por las mismas guardas.
 export async function darPaso(deps: Dependencias, sesion: string, e: EstadoAgente, indicacion: string | null = null): Promise<EventoTraza[]> {
+  return correr(deps, sesion, e, decidir, indicacion);
+}
+
+// Un paso que el código ya decidió (punto de control al cerrar una entrevista): sin decisor, pero
+// con el mismo presupuesto, las mismas guardas y la misma ejecución. No termina el caso por el
+// criterio de paro: eso lo revisa el siguiente paso del diagnóstico.
+export async function darPasoDirigido(deps: Dependencias, sesion: string, e: EstadoAgente, d: Decision, razon: ClaveTexto): Promise<EventoTraza[]> {
+  return correr(deps, sesion, e, async () => ({ decision: d, costoUsd: 0, demo: false, razonClave: razon }), null);
+}
+
+async function correr(deps: Dependencias, sesion: string, e: EstadoAgente, elegir: Elegir, indicacion: string | null): Promise<EventoTraza[]> {
   if (e.terminado) return [];
   const desde = e.traza.length;
   const p = e.presupuesto;
+  const dirigido = elegir !== decidir;
 
   // El consultor pudo cumplir lo que faltaba (por ejemplo, al confirmar una corroboración).
   const antes = contexto(deps, sesion, e).criterio;
-  if (antes.cumplido) {
+  if (antes.cumplido && !dirigido) {
     terminar(e, 'criterio', `Criterio de paro cumplido: ${antes.principal} es la causa principal. ${antes.cumplidos.join('; ')}.`);
     return e.traza.slice(desde);
   }
@@ -56,13 +73,14 @@ export async function darPaso(deps: Dependencias, sesion: string, e: EstadoAgent
   try {
     const x = contexto(deps, sesion, e, indicacion);
     const inicio = Date.now();
-    const { decision, costoUsd: costoDecision, demo: demoDecision } = await decidir(x);
+    const { decision, costoUsd: costoDecision, demo: demoDecision, razonClave } = await elegir(x);
     accion = decision.accion;
-    anotar(e, { paso, tipo: 'decision', accion, justificacion: decision.justificacion, punteros: decision.punteros, parametros: parametros(decision) });
+    // Sin `por`, la decisión es del modelo (así quedan iguales las trazas de /api/agente).
+    anotar(e, { paso, tipo: 'decision', accion, justificacion: decision.justificacion, punteros: decision.punteros, parametros: parametros(decision), ...(dirigido ? { por: 'codigo' as const, razonClave } : {}) });
 
     const veredicto = revisarDecision(e, decision, x.causas);
     if (!veredicto.ok) {
-      anotar(e, { paso, tipo: 'rechazo', origen: 'guarda', accion, motivo: veredicto.motivo, detalle: veredicto.detalle });
+      anotar(e, { paso, tipo: 'rechazo', origen: 'guarda', accion, motivo: veredicto.motivo, detalle: veredicto.detalle, clave: veredicto.clave, ...(veredicto.datos ? { datos: veredicto.datos } : {}) });
       return e.traza.slice(desde);
     }
     if (decision.accion === 'detenerse') {
@@ -79,7 +97,7 @@ export async function darPaso(deps: Dependencias, sesion: string, e: EstadoAgent
     anotar(e, { paso, tipo: 'resultado', accion, resumen: r.resumen, costoUsd: costoDecision + r.costoUsd, ms: Date.now() - inicio, demo: demoDecision || r.demo });
 
     const despues = contexto(deps, sesion, e).criterio;
-    if (despues.cumplido) {
+    if (despues.cumplido && !dirigido) {
       terminar(e, 'criterio', `Criterio de paro cumplido: ${despues.principal} es la causa principal. ${despues.cumplidos.join('; ')}.`);
     }
   } catch (err) {
