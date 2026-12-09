@@ -11,6 +11,7 @@ import type { RespuestaEntregables } from './api';
 import { Chips, EtiquetaNivel } from './Evidencia';
 import { causasPorEspina, compararIds, datoChip, formatoUsd, pasosLegibles, punterosDeResultados, rolesDe } from './logica';
 import { ListaPasos } from './PuntosDeControl';
+import { RevelacionPractica } from './RevelacionPractica';
 import { TEXTOS_CASO } from './textos';
 
 interface Props {
@@ -39,7 +40,8 @@ export function Resultados({ v, respuesta, generando, onRegenerar, onDiagnostico
 
   if (!ent)
     return (
-      <div className="tarjeta">
+      <>
+        <div className="tarjeta">
         <h1>{T.titulo}</h1>
         {generando ? <p className="cargando">{TEXTOS_CASO.diagnostico.generando}</p> : <div className="aviso alerta">{T.noHay}</div>}
         {!generando && (
@@ -47,7 +49,9 @@ export function Resultados({ v, respuesta, generando, onRegenerar, onDiagnostico
             {T.irDiagnostico}
           </button>
         )}
-      </div>
+        </div>
+        {v.entrevista.practica && e.terminado && <RevelacionPractica casoId={e.id} />}
+      </>
     );
 
   const evaluadas = v.agente.causas;
@@ -153,6 +157,7 @@ export function Resultados({ v, respuesta, generando, onRegenerar, onDiagnostico
           </>
         )}
       </section>
+      {v.entrevista.practica && <RevelacionPractica casoId={v.agente.estado.id} />}
 
       <div className="tarjeta" style={{ marginTop: 16 }}>
         <h2>{T.porQue}</h2>

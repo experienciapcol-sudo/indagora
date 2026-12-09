@@ -2,9 +2,10 @@
 import { useState } from 'react';
 import type { EventoTraza } from '../../nucleo/agente/tipos';
 import { CASO_TALLER } from '../../nucleo/casos/taller';
+import { CASOS_PREPARADOS_PUBLICOS } from '../../nucleo/laboratorio/casosPublicos';
 import type { IdCasilla } from '../../nucleo/entrevista/tipos';
 import type { VistaCaso } from '../../nucleo/entrevista/vista';
-import type { PreguntaEnviada } from './api';
+import type { PreguntaEnviada, RespuestaSimulada } from './api';
 import { fuentesGuionPendientes, listoParaDiagnosticar } from './logica';
 import { PasoEntrevista } from './PasoEntrevista';
 import { PuntosDeControl } from './PuntosDeControl';
@@ -20,21 +21,27 @@ interface Props {
   onTerminar: () => void;
   onCasilla: (c: IdCasilla | null) => void;
   onDiagnostico: () => void;
+  onSimular?: (p: { casilla: string; texto: string }) => Promise<RespuestaSimulada | null>;
 }
 
-export function PasoRoles({ v, ocupado, puntos, onAbrir, onDocumento, onResponder, onTerminar, onCasilla, onDiagnostico }: Props) {
+export function PasoRoles({ v, ocupado, puntos, onAbrir, onDocumento, onResponder, onTerminar, onCasilla, onDiagnostico, onSimular }: Props) {
   const T = TEXTOS_CASO.roles;
   const abierta = v.entrevista.entrevistaAbierta;
   const [otro, setOtro] = useState('');
   const [doc, setDoc] = useState({ titulo: '', texto: '' });
 
-  if (abierta) return <PasoEntrevista v={v} fuente={abierta} ocupado={ocupado} puntos={[]} onResponder={onResponder} onTerminar={onTerminar} onCasilla={onCasilla} />;
+  if (abierta) return <PasoEntrevista v={v} fuente={abierta} ocupado={ocupado} puntos={[]} onResponder={onResponder} onTerminar={onTerminar} onCasilla={onCasilla} onSimular={onSimular} />;
 
   const guion = !!v.entrevista.guion;
   const pendientes = guion ? fuentesGuionPendientes(CASO_TALLER.fuentes, v.agente.estado.fuentes.map((f) => f.id)) : [];
   const entrevistados = new Set(v.entrevista.entrevistas.map((x) => x.rol));
   const sugeridos = [...v.sugerencias.roles, ...v.entrevista.encuadre.roles].filter((r, i, xs) => !entrevistados.has(r) && xs.indexOf(r) === i);
   const listo = listoParaDiagnosticar(v);
+  // Práctica: solo las personas y los documentos de la empresa simulada (el Worker rechaza otros).
+  const practica = CASOS_PREPARADOS_PUBLICOS.find((x) => x.caso.id === v.entrevista.practica)?.caso ?? null;
+  const titulosHechos = new Set(v.agente.estado.fuentes.filter((f) => f.tipo === 'documento').map((f) => f.titulo));
+  const rolesPractica = practica ? practica.personas.map((p) => p.rol).filter((r) => !entrevistados.has(r)) : [];
+  const docsPractica = practica ? practica.documentos.filter((d) => !titulosHechos.has(d.titulo)) : [];
 
   return (
     <>
@@ -76,6 +83,23 @@ export function PasoRoles({ v, ocupado, puntos, onAbrir, onDocumento, onResponde
           ) : (
             <p className="micro">{T.todasHechas}</p>
           )
+        ) : practica ? (
+          <>
+            <p className="micro">{T.personasPractica}</p>
+            <div className="acciones">
+              {rolesPractica.map((r) => (
+                <button key={r} type="button" className="boton sec" disabled={ocupado} onClick={() => onAbrir({ rol: r })}>
+                  {r}
+                </button>
+              ))}
+              {docsPractica.map((d) => (
+                <button key={d.id} type="button" className="boton sec" disabled={ocupado} onClick={() => onDocumento({ fuente: d.id })}>
+                  {T.documentoTaller(d.titulo)}
+                </button>
+              ))}
+            </div>
+            {!rolesPractica.length && !docsPractica.length && <p className="micro">{T.todasHechas}</p>}
+          </>
         ) : (
           <>
             <div className="acciones">
@@ -104,7 +128,7 @@ export function PasoRoles({ v, ocupado, puntos, onAbrir, onDocumento, onResponde
         )}
       </div>
 
-      {!guion && (
+      {!guion && !practica && (
         <div className="tarjeta">
           <h2>{T.documento}</h2>
           <p className="ayuda">{T.documentoAyuda}</p>

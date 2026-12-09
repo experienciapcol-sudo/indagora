@@ -306,3 +306,14 @@ table.t th{background:var(--sup2);font-weight:600}
   .ishikawa-lista{display:none!important}
   .tabla-scroll table.t{min-width:0}
 }
+
+/* Práctica con empresa simulada */
+.practica summary{cursor:pointer}
+.lista-practica{list-style:none;padding:0;margin:8px 0 0}
+.lista-practica li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--borde)}
+.simulada{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.simulada .micro{flex-basis:100%;margin:0}
+.revelacion .veredicto{font-weight:700;font-size:17px;margin:6px 0 12px}
+.revelacion .veredicto.encontrada{color:var(--ok)}
+.revelacion .veredicto.no_encontrada{color:var(--error)}
+@media (max-width:640px){.lista-practica li{flex-direction:column;align-items:flex-start}}

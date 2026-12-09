@@ -29,13 +29,21 @@ export function tipoDeCasilla(casilla: string): Exclude<TipoPregunta, 'documenta
   return 'abierta';
 }
 
+// Las plantillas insertan el objeto como sustantivo ("pasó algo con las entregas de muebles"); el
+// síntoma es una oración, así que cada empresa preparada lleva su objeto. Sin él, el giro.
+const OBJETO: Record<string, string> = {
+  'lab-clinica-dental': 'las citas de los pacientes',
+  'lab-tienda-linea': 'las devoluciones de prendas',
+  'lab-mensajeria': 'las entregas a domicilio',
+};
+
 // El caso solo trae el síntoma y el objetivo: el encuadre se arma con eso. Quien pide es la
 // primera persona del caso, la que ve el síntoma a diario; las demás son los roles a entrevistar.
 export function encuadreDePractica(caso: CasoLaboratorio): Encuadre {
   const [primera, ...otras] = caso.personas;
   return {
     quienPide: primera?.rol ?? 'Dirección',
-    objeto: caso.parametros.sintoma,
+    objeto: OBJETO[caso.id] ?? `el trabajo de ${caso.parametros.giro}`,
     decision: caso.objetivo,
     alcance: `${caso.empresa.nombre}, desde que empezó el síntoma. Empresa ficticia.`,
     roles: otras.map((p) => p.rol),

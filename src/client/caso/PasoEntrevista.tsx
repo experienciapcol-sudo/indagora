@@ -9,7 +9,7 @@ import type { SiguientePregunta, VistaCaso } from '../../nucleo/entrevista/vista
 import { idioma } from '../idioma';
 import { GrabadoraVoz } from '../laboratorio/GrabadoraVoz';
 import { transcribirAudio } from '../laboratorio/api';
-import type { PreguntaEnviada } from './api';
+import type { PreguntaEnviada, RespuestaSimulada } from './api';
 import { Quien } from './Evidencia';
 import { PuntosDeControl } from './PuntosDeControl';
 import { TEXTOS_CASO } from './textos';
@@ -23,9 +23,11 @@ interface Props {
   onTerminar: () => void;
   onCasilla: (c: IdCasilla | null) => void;
   continuar?: { texto: string; onClick: () => void };
+  // Solo en la práctica: la persona simulada responde la pregunta (null si falló).
+  onSimular?: (p: { casilla: string; texto: string }) => Promise<RespuestaSimulada | null>;
 }
 
-export function PasoEntrevista({ v, fuente, ocupado, puntos, onResponder, onTerminar, onCasilla, continuar }: Props) {
+export function PasoEntrevista({ v, fuente, ocupado, puntos, onResponder, onTerminar, onCasilla, continuar, onSimular }: Props) {
   const T = TEXTOS_CASO.entrevista;
   const ent = v.entrevista.entrevistas.find((x) => x.fuente === fuente);
   const inicial = v.entrevista.entrevistas[0]?.fuente === fuente;
@@ -40,7 +42,7 @@ export function PasoEntrevista({ v, fuente, ocupado, puntos, onResponder, onTerm
         <h1>{inicial ? T.tituloInicial(rol) : T.tituloRol(rol)}</h1>
         <p className="ayuda">{inicial ? T.ayudaInicial : T.ayudaRol}</p>
         {abierta && !grabada && v.siguiente && (
-          <TarjetaPregunta key={`${v.siguiente.casilla}-${preguntas.length}`} s={v.siguiente} ocupado={ocupado} onResponder={onResponder} />
+          <TarjetaPregunta key={`${v.siguiente.casilla}-${preguntas.length}`} s={v.siguiente} ocupado={ocupado} onResponder={onResponder} onSimular={onSimular} />
         )}
         {abierta && grabada && (
           <div className="aviso">
@@ -69,13 +71,15 @@ export function PasoEntrevista({ v, fuente, ocupado, puntos, onResponder, onTerm
   );
 }
 
-function TarjetaPregunta({ s, ocupado, onResponder }: { s: SiguientePregunta; ocupado: boolean; onResponder: (p: PreguntaEnviada) => void }) {
+function TarjetaPregunta({ s, ocupado, onResponder, onSimular }: { s: SiguientePregunta; ocupado: boolean; onResponder: (p: PreguntaEnviada) => void; onSimular?: Props['onSimular'] }) {
   const T = TEXTOS_CASO.entrevista;
   const [texto, setTexto] = useState(s.texto);
   const [editando, setEditando] = useState(false);
   const [respuesta, setRespuesta] = useState('');
   const [transcribiendo, setTranscribiendo] = useState(false);
   const [errorVoz, setErrorVoz] = useState('');
+  const [simulando, setSimulando] = useState(false);
+  const [simulada, setSimulada] = useState<RespuestaSimulada | null>(null);
   const editada = texto.trim() !== s.texto;
   const base = { casilla: s.casilla, plantilla: s.plantilla, texto: texto.trim() || s.texto, editada };
 
@@ -90,6 +94,16 @@ function TarjetaPregunta({ s, ocupado, onResponder }: { s: SiguientePregunta; oc
     } finally {
       setTranscribiendo(false);
     }
+  }
+
+  async function preguntarSimulada() {
+    if (!onSimular) return;
+    setSimulando(true);
+    const r = await onSimular({ casilla: s.casilla, texto: texto.trim() || s.texto });
+    setSimulando(false);
+    if (!r) return;
+    setSimulada(r);
+    setRespuesta(r.respuesta);
   }
 
   return (
@@ -113,17 +127,32 @@ function TarjetaPregunta({ s, ocupado, onResponder }: { s: SiguientePregunta; oc
         <span>{T.respuesta}</span>
         <textarea value={respuesta} onChange={(e) => setRespuesta(e.target.value)} placeholder={T.respuestaAyuda} maxLength={4000} />
       </label>
-      <details className="grabar-detalle">
-        <summary>{T.grabar}</summary>
-        <p className="micro">{T.grabarAyuda}</p>
-        <GrabadoraVoz ocupado={transcribiendo || ocupado} onListo={(a) => void transcribir(a)} />
-        {transcribiendo && <p className="cargando">{T.transcribiendo}</p>}
-        {errorVoz && (
-          <p className="aviso alerta" role="alert">
-            {errorVoz}
-          </p>
-        )}
-      </details>
+      {onSimular && (
+        <div className="simulada">
+          <button type="button" className="boton sec" disabled={ocupado || simulando} onClick={() => void preguntarSimulada()}>
+            {T.simular}
+          </button>
+          {simulando && <span className="cargando">{T.simulando}</span>}
+          {simulada && !simulando && (
+            <p className="micro" role="status">
+              {T.simuladaNota} {simulada.sinModelo && T.simuladaSinModelo}
+            </p>
+          )}
+        </div>
+      )}
+      {!onSimular && (
+        <details className="grabar-detalle">
+          <summary>{T.grabar}</summary>
+          <p className="micro">{T.grabarAyuda}</p>
+          <GrabadoraVoz ocupado={transcribiendo || ocupado} onListo={(a) => void transcribir(a)} />
+          {transcribiendo && <p className="cargando">{T.transcribiendo}</p>}
+          {errorVoz && (
+            <p className="aviso alerta" role="alert">
+              {errorVoz}
+            </p>
+          )}
+        </details>
+      )}
       <div className="acciones">
         <button type="button" className="boton" disabled={ocupado || !respuesta.trim()} onClick={() => onResponder({ ...base, estado: 'respondida', respuesta: respuesta.trim() })}>
           {T.guardar}

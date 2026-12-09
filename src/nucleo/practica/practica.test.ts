@@ -32,7 +32,7 @@ describe('encuadreDePractica y personaDeRol', () => {
     expect(e.quienPide).toBe('Recepcionista');
     expect(e.roles).toEqual(['Coordinadora', 'Dentista titular', 'Administradora']);
     expect(e.documentos).toEqual(['Registro de citas y avisos de marzo']);
-    expect(e.objeto).toBe(dental.caso.parametros.sintoma);
+    expect(e.objeto).toBe('las citas de los pacientes');
     expect(e.decision).toBe(dental.caso.objetivo);
   });
   it('el encuadre no menciona la causa ni sus marcadores', () => {

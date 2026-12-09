@@ -4,6 +4,7 @@ import type { EntregablesGuiados } from '../../nucleo/entregables/tipos';
 import type { Encuadre, EstadoPregunta, IdCasilla } from '../../nucleo/entrevista/tipos';
 import type { VistaCaso } from '../../nucleo/entrevista/vista';
 import { idioma } from '../idioma';
+import type { Revelacion } from '../../nucleo/practica/practica';
 import { TEXTOS_CASO } from './textos';
 
 export interface RespuestaCaso {
@@ -54,6 +55,7 @@ const post = <T>(url: string, cuerpo: unknown, signal?: AbortSignal) =>
 const ruta = (id: string, resto = '') => `/api/caso/${encodeURIComponent(id)}${resto}`;
 
 export const crearCasoTaller = () => post<RespuestaCaso>('/api/caso', { guion: 'taller' });
+export const crearPractica = (practica: string) => post<RespuestaCaso>('/api/caso', { practica });
 export const crearCaso = (encuadre: Encuadre) => post<RespuestaCaso>('/api/caso', { encuadre, modo: 'real' });
 export const leerCaso = (id: string, signal?: AbortSignal) => pedir<RespuestaCaso>(ruta(id), {}, signal);
 
@@ -86,3 +88,8 @@ export async function leerEntregables(id: string, signal?: AbortSignal): Promise
     throw e;
   }
 }
+
+// Práctica: la persona simulada responde (no se guarda; el consultor decide).
+export interface RespuestaSimulada { respuesta: string; tipo: string; sinModelo: boolean }
+export const simularRespuesta = (id: string, p: { casilla: string; texto: string }) => post<RespuestaSimulada>(ruta(id, '/simular'), p);
+export const leerRevelacion = (id: string) => pedir<Revelacion>(ruta(id, '/revelacion'));

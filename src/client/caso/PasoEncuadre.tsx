@@ -1,6 +1,7 @@
 // Paso 1 · Encuadre (Block 1981; Schein 1999). Formulario corto, sin modelo.
 import { useState } from 'react';
 import type { Encuadre } from '../../nucleo/entrevista/tipos';
+import { CASOS_PREPARADOS_PUBLICOS } from '../../nucleo/laboratorio/casosPublicos';
 import { Quien } from './Evidencia';
 import { TEXTOS_CASO } from './textos';
 
@@ -9,6 +10,7 @@ interface Props {
   ocupado: boolean;
   onEmpezar: (e: Encuadre) => void;
   onTaller: () => void;
+  onPractica: (id: string) => void;
 }
 
 const lineas = (s: string) =>
@@ -17,7 +19,7 @@ const lineas = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-export function PasoEncuadre({ encuadre, ocupado, onEmpezar, onTaller }: Props) {
+export function PasoEncuadre({ encuadre, ocupado, onEmpezar, onTaller, onPractica }: Props) {
   const T = TEXTOS_CASO.encuadre;
   const [f, setF] = useState({ quienPide: '', objeto: '', decision: '', alcance: '', roles: '', documentos: '' });
   const [aviso, setAviso] = useState('');
@@ -80,6 +82,25 @@ export function PasoEncuadre({ encuadre, ocupado, onEmpezar, onTaller }: Props) 
           {T.tallerAyuda}
         </p>
       </div>
+      <details className="aviso practica">
+        <summary>
+          <b>{T.practica}</b>
+        </summary>
+        <p className="micro">{T.practicaAyuda}</p>
+        <ul className="lista-practica">
+          {CASOS_PREPARADOS_PUBLICOS.map(({ caso }) => (
+            <li key={caso.id}>
+              <div>
+                <b>{caso.empresa.nombre}</b>
+                <div className="micro">{caso.empresa.descripcion}</div>
+              </div>
+              <button type="button" className="boton sec" disabled={ocupado} onClick={() => onPractica(caso.id)}>
+                {T.practicar(caso.empresa.nombre)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
       <p className="micro">{T.o}</p>
       <form onSubmit={enviar} noValidate>
         <div className="rejilla2">

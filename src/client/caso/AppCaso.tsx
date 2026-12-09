@@ -152,6 +152,19 @@ export default function AppCaso() {
     if (r) ir(2);
   }
 
+  // Práctica: la persona simulada responde; la respuesta llena el campo y el consultor decide.
+  async function simular(p: { casilla: string; texto: string }) {
+    if (!id) return null;
+    setError('');
+    try {
+      return await api.simularRespuesta(id, p);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : T.errores.sinConexion);
+      return null;
+    }
+  }
+  const onSimular = v?.entrevista.practica ? simular : undefined;
+
   async function terminarEntrevista() {
     if (!id) return;
     const r = await ejecutar(T.entrevista.analizando, () => api.cerrarEntrevista(id));
@@ -244,6 +257,7 @@ export default function AppCaso() {
         ocupado={ocupadoB}
         onEmpezar={(e: Encuadre) => void iniciar(() => api.crearCaso(e), () => ({ rol: e.quienPide }))}
         onTaller={() => void iniciar(api.crearCasoTaller, () => ({ fuente: 'E1' }))}
+        onPractica={(practica) => void iniciar(() => api.crearPractica(practica), (nv) => ({ rol: nv.entrevista.encuadre.quienPide }))}
       />
     );
   else if (paso === 2 && inicial)
@@ -257,6 +271,7 @@ export default function AppCaso() {
         onTerminar={() => void terminarEntrevista()}
         onCasilla={setCasillaHover}
         continuar={{ texto: T.herramientas.titulo, onClick: () => ir(3) }}
+        onSimular={onSimular}
       />
     );
   else if (paso === 3) pantalla = <PasoHerramientas v={v} onRoles={() => ir(4)} />;
@@ -275,6 +290,7 @@ export default function AppCaso() {
         onTerminar={() => void terminarEntrevista()}
         onCasilla={setCasillaHover}
         onDiagnostico={() => ir(5)}
+        onSimular={onSimular}
       />
     );
   else if (paso === 5)
@@ -312,6 +328,7 @@ export default function AppCaso() {
           Indagora<small>{T.lema}</small>
         </span>
         {v?.entrevista.guion && <span className="insignia">{T.casoFicticio}</span>}
+        {v?.entrevista.practica && <span className="insignia">{T.practicaInsignia}</span>}
         <span className="esp" />
         <button type="button" className="enlace-boton" onClick={() => setIntro(true)}>
           {T.comoFunciona}
@@ -367,7 +384,7 @@ export default function AppCaso() {
             </div>
           )}
           {pantalla}
-          {v?.entrevista.guion && <p className="micro no-imprimir">{T.idiomaFuentes}</p>}
+          {(v?.entrevista.guion || v?.entrevista.practica) && <p className="micro no-imprimir">{T.idiomaFuentes}</p>}
         </main>
         <aside className="panel" id="panel" aria-label={T.panel.titulo}>
           <Panel
