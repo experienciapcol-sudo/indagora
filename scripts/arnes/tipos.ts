@@ -19,6 +19,9 @@ export interface CasoEvaluacion {
   patrones: Patrones;
   // Solo presente en casos del Laboratorio (F6): habilita la métrica de fugas.
   laboratorio?: CasoLaboratorio;
+  // Causa del sistema plantada detrás de la causa directa (regex, sin mayúsculas ni acentos):
+  // habilita la métrica "causa sistémica encontrada" de los cinco porqués.
+  causaSistemica?: string[];
 }
 
 export type Condicion = 'A_agente' | 'B_flujo_fijo' | 'C_un_solo_prompt';

@@ -21,7 +21,7 @@ it('un solo prompt: causa por regex, intervención prematura y cita inválida at
       usage: { prompt_tokens: 100, completion_tokens: 50 },
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   }) as unknown as typeof fetch;
-  const deps: Dependencias = { env: { META_API_KEY: 'ficticia', META_API_BASE_URL: 'https://ejemplo.invalid/v1' }, db: d1Falsa(), fetch: fetchFalso };
+  const deps: Dependencias = { env: { META_API_KEY: 'ficticia', META_API_BASE_URL: 'https://ejemplo.invalid/v1', TOPE_SESION_USD: '5', TOPE_GLOBAL_USD: '50' }, db: d1Falsa(), fetch: fetchFalso };
   const r = await condicionC(deps, 'sesion-prueba', CASO_TALLER_EVALUACION);
   expect(r.metricas.causaEncontrada).toBe(true);
   expect(r.metricas.intervencionesPrematuras).toBe(1); // sin nivel por código
