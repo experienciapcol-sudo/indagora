@@ -243,6 +243,7 @@ table.t th{background:var(--sup2);font-weight:600}
   .carril .acc{font-size:10pt}
   .resumen-final .causa{font-size:16pt}
   svg,.porques,.fuerzas{break-inside:avoid}
+  h2,h3,h4{break-after:avoid}
   .chip{border:0;padding:0;background:none!important;color:#000!important}
   .chip::before{content:"["}.chip::after{content:"]"}
   .solo-impresion{display:block}
