@@ -25,6 +25,14 @@ describe('hechosAutorizados', () => {
 });
 
 describe('revisarRespuesta', () => {
+  it('un término que la persona tiene autorizado no cuenta como fuga de otro hecho', () => {
+    const propio: Hecho = { ...hecho('H10', 'incidente'), texto: 'El aviso de la plataforma Avisamed salió al teléfono viejo.', terminos: ['plataforma Avisamed', 'teléfono viejo'] };
+    const documento: Hecho = { ...hecho('H11', 'documental', 'D1'), terminos: ['registro de envíos', 'plataforma Avisamed'] };
+    const todos = [propio, documento];
+    expect(revisarRespuesta(propio.texto, [propio], todos, ['plataforma Avisamed'])).toEqual({ ok: true });
+    // Quien no tiene ese hecho autorizado sí fuga con el marcador.
+    expect(revisarRespuesta(propio.texto, [], todos, ['plataforma Avisamed'])).toEqual({ ok: false, hechosFugados: ['H10', 'H11'] });
+  });
   const autorizados = [VERDAD.hechos[0]];
   it('detecta fuga con 2 términos de un hecho no autorizado y da su id', () => {
     const r = revisarRespuesta('Pues pasó termino-H04-a y también termino-H04-b ayer.', autorizados, VERDAD.hechos);

@@ -42,6 +42,9 @@ export function revisarRespuesta(
   const norm = normalizarTexto(texto);
   const marcadoresNorm = marcadoresCausa.map((m) => normalizarTexto(m)).filter(Boolean);
   const idsAutorizados = new Set(autorizados.map((h) => h.id));
+  // Lo que la persona puede decir no la delata: un término presente en sus hechos autorizados
+  // (por ejemplo, un marcador de la causa que ella misma conoce) no cuenta contra otros hechos.
+  const textoAutorizado = autorizados.map((h) => normalizarTexto(h.texto)).join(' ');
   const fugados: string[] = [];
   for (const h of todos) {
     if (idsAutorizados.has(h.id)) continue;
@@ -50,6 +53,7 @@ export function revisarRespuesta(
     let marcadorAislado = false;
     for (const termino of h.terminos) {
       if (!contieneTermino(norm, termino)) continue;
+      if (contieneTermino(textoAutorizado, termino.replace(/^=/, ''))) continue;
       if (termino.startsWith('=')) fraseExacta = true;
       else encontrados++;
       if (esMarcador(termino, marcadoresNorm)) marcadorAislado = true;
