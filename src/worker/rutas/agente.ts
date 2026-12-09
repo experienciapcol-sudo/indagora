@@ -6,12 +6,11 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { CASO_TALLER } from '../../nucleo/casos/taller';
-import { anotar, crearEstado, nivelesDe, vistaDe } from '../../nucleo/agente/estado';
-import { evaluarCausas } from '../../nucleo/agente/criterio';
-import { elegibleParaIntervencion } from '../../nucleo/entregables/elegibilidad';
+import { crearEstado, vistaDe } from '../../nucleo/agente/estado';
 import type { EstadoAgente, RespuestaPaso, VistaAgente } from '../../nucleo/agente/tipos';
 import { crearAgente, existeAgente, guardarAgente, leerAgente, soltarCandado, tomarCandado } from '../agente/almacen';
 import { darPaso } from '../agente/bucle';
+import { aplicarConfirmacion } from '../agente/confirmar';
 import { resumen } from '../gasto/gasto';
 import { dentroDelLimite } from '../gasto/limite';
 import { publicarGrabaciones } from '../meta/cliente';
@@ -106,28 +105,8 @@ rutasAgente.post('/agente/:id/confirmar', async (c) => {
   try {
     const fila = (await leerAgente(db, id, sesion))!;
     const e = fila.estado;
-    const { clave, confirmada } = cuerpo.data;
-    const confirmadas = new Set(e.confirmadas);
-    // Solo se confirma una corroboración que el código dejó pendiente.
-    const pendiente = [...nivelesDe(e).values()].some((n) => n.pendientes.includes(clave));
-    if (confirmada && !pendiente && !confirmadas.has(clave)) return c.json({ error: 'Esa corroboración no está propuesta ni cumple las condiciones.' }, 400);
-    if (confirmada) confirmadas.add(clave);
-    else confirmadas.delete(clave);
-    e.confirmadas = [...confirmadas].sort();
-    // Retirar una confirmación puede bajar una causa de N3: su intervención ya no es admisible
-    // (misma regla que la guarda de proponer_intervencion) y se retira con un rechazo en la traza.
-    if (!confirmada) {
-      const causas = evaluarCausas(e, nivelesDe(e));
-      const quedan = e.intervenciones.filter((i) => {
-        const c = causas.find((x) => x.id === i.causa);
-        if (c && elegibleParaIntervencion(c)) return true;
-        anotar(e, { paso: e.presupuesto.pasos, tipo: 'rechazo', origen: 'guarda', accion: 'proponer_intervencion', motivo: 'nivel_insuficiente', detalle: `Se retiró la intervención para ${i.causa}: sin la corroboración ${clave} quedó en N${c?.nivel ?? 0}; con N0 a N2 solo se admiten acciones de verificación` });
-        return false;
-      });
-      e.intervenciones = quedan;
-    }
-    // El nivel de la evidencia cambió: el siguiente paso revisa el criterio de paro de nuevo.
-    if (e.terminado?.motivo === 'espera' || e.terminado?.motivo === 'criterio') e.terminado = null;
+    const error = aplicarConfirmacion(e, cuerpo.data.clave, cuerpo.data.confirmada);
+    if (error) return c.json({ error }, 400);
     if (!(await guardarAgente(db, sesion, e, fila.version))) return c.json({ error: 'El caso cambió; vuelve a cargarlo.' }, 409);
     return c.json(await vista(db, sesion, e));
   } finally {

@@ -1,16 +1,9 @@
 // Datos ficticios del taller para las pruebas de la entrevista guiada. No se usa en producción.
 import { textoPregunta } from './plantillas';
 import { abrirEntrevista, cerrarEntrevista, registrarPregunta, resolverPregunta } from './registro';
-import type { Encuadre, EstadoEntrevista, IdCasilla } from './tipos';
+import type { EstadoEntrevista, IdCasilla } from './tipos';
 
-export const ENCUADRE_TALLER: Encuadre = {
-  quienPide: 'Dueña',
-  objeto: 'las entregas de muebles',
-  decision: 'Decidir qué corregir primero para volver a entregar a tiempo',
-  alcance: 'Taller y almacén, de enero a la fecha; ventas queda fuera',
-  roles: ['Jefe de taller', 'Encargada de compras y almacén'],
-  documentos: ['Registro de recepciones de herraje'],
-};
+export { ENCUADRE_TALLER } from '../casos/taller.guion';
 
 // Entrevista completa en una llamada: cada par es [casilla, respuesta | 'saltada' | 'no_se_sabe'].
 export function entrevistaHecha(ent: EstadoEntrevista, fuente: string, rol: string, pares: [IdCasilla, string][]): void {

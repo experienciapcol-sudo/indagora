@@ -1,6 +1,15 @@
 // Guion del taller (ficticio): a qué casilla de herramienta iba cada pregunta original de las
 // entrevistas, en orden. 'extra.otra' marca preguntas que no llenan una casilla (cierre, de oídas).
-import type { IdCasilla } from '../entrevista/tipos';
+import type { Encuadre, IdCasilla } from '../entrevista/tipos';
+
+export const ENCUADRE_TALLER: Encuadre = {
+  quienPide: 'Dueña',
+  objeto: 'las entregas de muebles',
+  decision: 'Decidir qué corregir primero para volver a entregar a tiempo',
+  alcance: 'Taller y almacén, de enero a la fecha; ventas queda fuera',
+  roles: ['Jefe de taller', 'Encargada de compras y almacén'],
+  documentos: ['Registro de recepciones de herraje'],
+};
 
 export const GUION_TALLER: Record<string, IdCasilla[]> = {
   // Dueña
