@@ -64,7 +64,7 @@ export interface PreguntaRegistrada {
   estado: EstadoPregunta;
   respuesta: string | null; // solo en 'respondida'
   turnoRespuesta: number | null; // turno de la respuesta en la fuente armada
-  origen: 'plantilla' | 'editada';
+  origen: 'plantilla' | 'editada' | 'grabada'; // grabada: sale de una transcripción ya hecha (demo)
 }
 
 export interface EntrevistaRegistrada {
@@ -84,6 +84,8 @@ export interface EstadoEntrevista {
   preguntas: PreguntaRegistrada[];
   entrevistaAbierta: string | null; // id de la fuente en curso
   modo: 'real' | 'practica';
+  // Caso de demostración: cada entrevista se carga de la transcripción original del caso.
+  guion?: 'taller';
 }
 
 export interface CasillaEvaluada {

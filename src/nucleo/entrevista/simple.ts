@@ -38,7 +38,7 @@ const CASILLAS: Record<Idioma, Record<IdCasilla, string>> = {
     'campo_fuerzas.impulsan': 'Lo que impulsa el cambio', 'campo_fuerzas.frenan': 'Lo que lo frena',
     'pdsa.planear': 'Planear', 'pdsa.hacer': 'Hacer', 'pdsa.estudiar': 'Estudiar', 'pdsa.actuar': 'Actuar',
     'smart.especifico': 'Específico', 'smart.medible': 'Medible', 'smart.alcanzable': 'Alcanzable', 'smart.relevante': 'Relevante', 'smart.plazo': 'Con plazo',
-    'extra.documentos': 'Registros que existen', 'extra.expectativa': 'Qué espera del diagnóstico',
+    'extra.documentos': 'Registros que existen', 'extra.expectativa': 'Qué espera del diagnóstico', 'extra.otra': 'Otra pregunta',
   },
   en: {
     'desviacion.ocurre': 'What happens', 'desviacion.esperado': 'What was expected', 'desviacion.desdeCuando': 'Since when',
@@ -58,7 +58,7 @@ const CASILLAS: Record<Idioma, Record<IdCasilla, string>> = {
     'campo_fuerzas.impulsan': 'What drives the change', 'campo_fuerzas.frenan': 'What holds it back',
     'pdsa.planear': 'Plan', 'pdsa.hacer': 'Do', 'pdsa.estudiar': 'Study', 'pdsa.actuar': 'Act',
     'smart.especifico': 'Specific', 'smart.medible': 'Measurable', 'smart.alcanzable': 'Achievable', 'smart.relevante': 'Relevant', 'smart.plazo': 'Time-bound',
-    'extra.documentos': 'Existing records', 'extra.expectativa': 'What they expect from the diagnosis',
+    'extra.documentos': 'Existing records', 'extra.expectativa': 'What they expect from the diagnosis', 'extra.otra': 'Other question',
   },
 };
 

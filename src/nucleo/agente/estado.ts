@@ -6,6 +6,15 @@ import type { Decision, EstadoAgente, EventoTraza, Presupuesto, VistaAgente } fr
 
 // Topes por caso. El tope de gasto por sesión del Worker se aplica además de estos.
 export const PRESUPUESTO_POR_OMISION: Omit<Presupuesto, 'pasos' | 'usd' | 'dias'> = { pasosMax: 20, usdMax: 0.4, diasMax: 3 };
+// Caso guiado por la entrevista (diseño §9.2): los puntos de control también gastan pasos. Va
+// aparte para no cambiar el estado ni el texto del decisor de los casos de /api/agente.
+export const PRESUPUESTO_CASO: Omit<Presupuesto, 'pasos' | 'usd' | 'dias'> = { pasosMax: 30, usdMax: 0.6, diasMax: 3 };
+
+// Agrega una fuente a un caso abierto (una entrevista recién cerrada o un documento).
+export function agregarFuente(e: EstadoAgente, f: FuenteEntrada): void {
+  if (e.fuentes.some((x) => x.id === f.id)) throw new Error(`La fuente ${f.id} ya está en el caso`);
+  e.fuentes.push(f);
+}
 
 export function crearEstado(p: { id: string; titulo: string; objetivo: string; fuentes: FuenteEntrada[] }): EstadoAgente {
   return {
