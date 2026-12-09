@@ -12,6 +12,8 @@
 //   POST /api/caso/:id/diagnostico/paso    un paso del diagnóstico (decide el modelo)
 //   POST /api/caso/:id/entregables         corre los subagentes (o devuelve lo guardado si nada cambió)
 //   GET  /api/caso/:id/entregables         lo guardado, con aviso si el caso cambió después
+//   POST /api/caso/:id/simular             práctica: la persona simulada responde una pregunta
+//   GET  /api/caso/:id/revelacion          práctica: la causa plantada, solo con el diagnóstico terminado
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { agregarFuente, crearEstado, PRESUPUESTO_CASO } from '../../nucleo/agente/estado';
@@ -36,6 +38,13 @@ import { huellaDeEstado } from '../../nucleo/entregables/generar';
 import { resumen } from '../gasto/gasto';
 import { dentroDelLimite } from '../gasto/limite';
 import { publicarGrabaciones } from '../meta/cliente';
+import { CASOS_PREPARADOS } from '../../nucleo/laboratorio/casos';
+import { causaPrincipalDelAgente } from '../../nucleo/laboratorio/comparar';
+import { fuenteDocumento } from '../../nucleo/laboratorio/entrevistas';
+import type { CasoPreparado } from '../../nucleo/laboratorio/tipos';
+import { encuadreDePractica, personaDeRol, respuestaSinModelo, revelacionDe, tipoDeCasilla } from '../../nucleo/practica/practica';
+import { gastoLabSesion } from '../laboratorio/almacenLab';
+import { responderComoPersona, SUBTOPE_LAB_USD } from '../laboratorio/simular';
 import { ipDe, type Ambiente } from './sesion';
 
 const LIMITE_CASOS = { llamadas: 10, periodoS: 60 };
@@ -65,6 +74,7 @@ const encuadreZ = z.object({
 });
 const peticionCrear = z.union([
   z.object({ guion: z.literal('taller') }),
+  z.object({ practica: z.string().max(60) }),
   z.object({ encuadre: encuadreZ, modo: z.enum(['real', 'practica']).optional() }),
 ]);
 const peticionEntrevista = z.union([z.object({ fuente: z.string().regex(/^E\d$/) }), z.object({ rol: texto(80) })]);
@@ -80,6 +90,10 @@ const peticionPregunta = z
   .refine((p) => p.estado !== 'respondida' || !!p.respuesta, 'una pregunta respondida necesita su respuesta');
 const peticionDocumento = z.union([z.object({ fuente: z.string().regex(/^D\d$/) }), z.object({ titulo: texto(120), texto: texto(60_000) })]);
 const peticionConfirmar = z.object({ clave: z.string().max(40), confirmada: z.boolean() });
+const peticionSimular = z.object({
+  casilla: z.string().max(60).refine((c) => CASILLAS.has(c), 'casilla desconocida'),
+  texto: texto(500),
+});
 const peticionPaso = z.object({ indicacion: z.string().max(300).nullable().optional() });
 
 type C = Context<Ambiente>;
@@ -128,6 +142,8 @@ const regla = <T>(fn: () => T): T => {
 };
 
 const original = (id: string): FuenteEntrada | undefined => CASO_TALLER.fuentes.find((f) => f.id === id);
+const preparado = (id: string | undefined): CasoPreparado | undefined => (id ? CASOS_PREPARADOS.find((x) => x.caso.id === id) : undefined);
+const rolDeFuente = (ent: FilaCaso['entrevista'], fuente: string) => ent.entrevistas.find((x) => x.fuente === fuente)?.rol ?? '';
 
 export const rutasCaso = new Hono<Ambiente>();
 
@@ -137,16 +153,19 @@ rutasCaso.post('/caso', async (c) => {
   if (!(await dentroDelLimite(c.env.DB, `caso:${ipDe(c)}`, LIMITE_CASOS))) return c.json({ error: 'Demasiados casos seguidos; espera un minuto.' }, 429);
   const d = cuerpo.data;
   const guion = 'guion' in d;
-  const encuadre = guion ? ENCUADRE_TALLER : d.encuadre;
+  const practica = 'practica' in d ? preparado(d.practica) : undefined;
+  if ('practica' in d && !practica) return c.json({ error: 'No existe esa empresa simulada.' }, 400);
+  const encuadre = guion ? ENCUADRE_TALLER : practica ? encuadreDePractica(practica.caso) : (d as { encuadre: z.infer<typeof encuadreZ> }).encuadre;
   const e = crearEstado({
     id: crypto.randomUUID(),
-    titulo: guion ? CASO_TALLER.titulo : `Diagnóstico: ${encuadre.objeto}`,
-    objetivo: guion ? CASO_TALLER.objetivo : encuadre.decision,
+    titulo: guion ? CASO_TALLER.titulo : practica ? `Práctica: ${practica.caso.empresa.nombre}` : `Diagnóstico: ${encuadre.objeto}`,
+    objetivo: guion ? CASO_TALLER.objetivo : practica ? practica.caso.objetivo : encuadre.decision,
     fuentes: [],
   });
   e.presupuesto = { ...e.presupuesto, ...PRESUPUESTO_CASO };
-  const ent = crearEntrevista(encuadre, guion ? 'real' : (d.modo ?? 'real'));
+  const ent = crearEntrevista(encuadre, practica ? 'practica' : 'modo' in d ? (d.modo ?? 'real') : 'real');
   if (guion) ent.guion = 'taller';
+  if (practica) ent.practica = practica.caso.id;
   ent.paso = 'inicial';
   const f: FilaCaso = { estado: e, entrevista: ent, version: 1 };
   await crearCaso(c.env.DB, c.get('sesion'), e, ent);
@@ -183,6 +202,8 @@ rutasCaso.post('/caso/:id/entrevista', async (c) => {
     }
     const d = cuerpo.data;
     if (!('rol' in d)) return c.json({ error: 'Indica el rol de la persona entrevistada.' }, 400);
+    const practica = preparado(ent.practica);
+    if (practica && !personaDeRol(practica.caso, d.rol)) return c.json({ error: 'Esa persona no trabaja en la empresa simulada.' }, 400);
     regla(() => abrirEntrevista(ent, { fuente: `E${entrevistas + 1}`, rol: d.rol }));
   });
 });
@@ -229,7 +250,15 @@ rutasCaso.post('/caso/:id/documento', async (c) => {
     const documentos = f.estado.fuentes.filter((x) => x.tipo === 'documento').length;
     if (documentos >= MAX_DOCUMENTOS) return c.json({ error: `El caso admite hasta ${MAX_DOCUMENTOS} documentos.` }, 400);
     let fuente: FuenteEntrada | undefined;
-    if (ent.guion) {
+    const practica = preparado(ent.practica);
+    if (practica) {
+      const pedido = 'fuente' in cuerpo.data ? cuerpo.data.fuente : '';
+      const titulo = practica.caso.documentos.find((x) => x.id === pedido)?.titulo;
+      if (!titulo) return c.json({ error: 'Ese documento no está en la empresa simulada.' }, 400);
+      if (f.estado.fuentes.some((x) => x.tipo === 'documento' && x.titulo === titulo)) return c.json({ error: 'Ese documento ya está en el caso.' }, 400);
+      fuente = fuenteDocumento(practica.caso, practica.verdad, pedido, documentos + 1) ?? undefined;
+      if (!fuente) return c.json({ error: 'Ese documento no tiene contenido en la empresa simulada.' }, 400);
+    } else if (ent.guion) {
       fuente = 'fuente' in cuerpo.data ? original(cuerpo.data.fuente) : undefined;
       if (!fuente || fuente.tipo !== 'documento') return c.json({ error: 'Ese documento no está en el caso del taller.' }, 400);
       if (f.estado.fuentes.some((x) => x.id === fuente!.id)) return c.json({ error: 'Ese documento ya está en el caso.' }, 400);
@@ -299,4 +328,45 @@ rutasCaso.get('/caso/:id/entregables', async (c) => {
   const entregables = await leerEntregablesGuiados(c.env.DB, id);
   if (!entregables) return c.json({ error: 'Todavía no hay entregables para este caso.' }, 404);
   return c.json({ entregables, desactualizado: entregables.huellaEstado !== (await huellaDe(c, f)) });
+});
+
+// Práctica: la persona de la entrevista abierta responde la pregunta. No guarda nada: la respuesta
+// llena el campo y el consultor decide si la guarda. Sin modelo (DEMO_MODE o subtope del
+// Laboratorio agotado) responde con sus hechos autorizados; si el modelo fuga dos veces, también.
+rutasCaso.post('/caso/:id/simular', async (c) => {
+  const cuerpo = peticionSimular.safeParse(await cuerpoDe(c));
+  if (!cuerpo.success) return c.json({ error: 'Pregunta inválida: casilla conocida y texto.' }, 400);
+  if (!(await dentroDelLimite(c.env.DB, `caso-simular:${ipDe(c)}`, LIMITE_PREGUNTAS))) return c.json({ error: 'Demasiadas preguntas seguidas; espera un minuto.' }, 429);
+  const id = c.req.param('id');
+  const sesion = c.get('sesion');
+  const f = ID.test(id) ? await leerCaso(c.env.DB, id, sesion) : null;
+  if (!f) return noExiste(c);
+  const ent = f.entrevista;
+  const practica = preparado(ent.practica);
+  if (!practica) return c.json({ error: 'Este caso no es una práctica con empresa simulada.' }, 409);
+  const abierta = ent.entrevistaAbierta;
+  if (!abierta) return c.json({ error: 'No hay una entrevista abierta.' }, 409);
+  const persona = personaDeRol(practica.caso, rolDeFuente(ent, abierta));
+  if (!persona) return c.json({ error: 'Esa persona no trabaja en la empresa simulada.' }, 409);
+  const tipo = tipoDeCasilla(cuerpo.data.casilla);
+  const yaDichas = ent.preguntas.filter((q) => q.fuente === abierta && q.respuesta).map((q) => q.respuesta!);
+  const sinModelo = () => c.json({ respuesta: respuestaSinModelo(practica.verdad, persona.id, tipo, yaDichas), tipo, sinModelo: true });
+  if (c.env.DEMO_MODE === 'true' || (await gastoLabSesion(c.env.DB, sesion)) >= SUBTOPE_LAB_USD) return sinModelo();
+  const n = ent.preguntas.filter((q) => q.fuente === abierta).length + 1;
+  const r = await responderComoPersona({ env: c.env, db: c.env.DB }, sesion, practica.caso, practica.verdad, persona, tipo, cuerpo.data.texto, `practica:${f.estado.id}:${abierta}:${n}`);
+  return r.respuesta === null ? sinModelo() : c.json({ respuesta: r.respuesta, tipo, sinModelo: false });
+});
+
+rutasCaso.get('/caso/:id/revelacion', async (c) => {
+  const id = c.req.param('id');
+  const sesion = c.get('sesion');
+  const f = ID.test(id) ? await leerCaso(c.env.DB, id, sesion) : null;
+  if (!f) return noExiste(c);
+  const practica = preparado(f.entrevista.practica);
+  if (!practica) return c.json({ error: 'Este caso no es una práctica con empresa simulada.' }, 409);
+  if (!f.estado.terminado) return c.json({ error: 'La causa plantada se revela al terminar el diagnóstico.' }, 409);
+  const vistaAgente = vistaDe(f.estado, await resumen(c.env.DB, sesion));
+  const causa = causaPrincipalDelAgente(f.estado, vistaAgente);
+  const evidencia = f.estado.afirmaciones.map((a) => `${a.cita} ${a.resumen}`);
+  return c.json(revelacionDe(practica.verdad, causa, evidencia));
 });

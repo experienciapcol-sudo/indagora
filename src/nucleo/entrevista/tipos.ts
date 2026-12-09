@@ -86,6 +86,8 @@ export interface EstadoEntrevista {
   modo: 'real' | 'practica';
   // Caso de demostración: cada entrevista se carga de la transcripción original del caso.
   guion?: 'taller';
+  // Práctica con empresa simulada: id del caso preparado (público). La verdad nunca entra aquí.
+  practica?: string;
 }
 
 export interface CasillaEvaluada {

@@ -3,7 +3,7 @@ import type { Dependencias } from '../meta/cliente';
 import { llamarMeta } from '../meta/cliente';
 import { hechosAutorizados, revisarRespuesta, respuestaRespaldo } from '../../nucleo/laboratorio/revelacion';
 import { fuentesDeIntercambios, fuenteDocumento, planDeRondas, preguntaDeRonda } from '../../nucleo/laboratorio/entrevistas';
-import type { CasoLaboratorio, Intercambio, VerdadLaboratorio } from '../../nucleo/laboratorio/tipos';
+import type { CasoLaboratorio, Intercambio, PersonaSimulada, TipoPregunta, VerdadLaboratorio } from '../../nucleo/laboratorio/tipos';
 import type { FuenteEntrada } from '../../nucleo/tipos';
 import { promptPersona, salidaRespuestaSimulada } from './prompts';
 import { gastoLabSesion } from './almacenLab';
@@ -18,6 +18,47 @@ export interface ResultadoSimulacion {
   fuentes: FuenteEntrada[];
   gastoLabUsd: number;
   sinPresupuesto: boolean;
+}
+
+export interface RespuestaPersona {
+  respuesta: string | null; // null: fugó dos veces o no hubo presupuesto
+  fuga: boolean;
+  sinPresupuesto: boolean;
+  costoUsd: number;
+}
+
+// Una pregunta a una persona simulada: Contributor con solo sus hechos autorizados, revisión de
+// fugas en código y un reintento con aviso. La usan el Laboratorio y la práctica del caso guiado.
+export async function responderComoPersona(
+  deps: Dependencias,
+  sesion: string,
+  caso: CasoLaboratorio,
+  verdad: VerdadLaboratorio,
+  persona: PersonaSimulada,
+  tipo: TipoPregunta,
+  pregunta: string,
+  clave: string,
+): Promise<RespuestaPersona> {
+  const autorizados = hechosAutorizados(verdad, persona.id, tipo);
+  let costoUsd = 0;
+  for (let intento = 0; intento < 2; intento++) {
+    const r = await llamarMeta(deps, {
+      sesion, proposito: 'lab:simular', rol: 'contributor', esfuerzo: 'minimal', maxTokens: 700, subtope: SUBTOPE_LAB,
+      mensajes: [
+        { role: 'system', content: 'Responde solo como la persona indicada, con los hechos autorizados.' },
+        { role: 'user', content: promptPersona(caso, persona.rol, pregunta, autorizados, intento > 0) },
+      ],
+      salida: salidaRespuestaSimulada,
+      clave: `${clave}:${intento}`,
+    }).catch((e: unknown) => {
+      if (e instanceof TopeAlcanzado) return null;
+      throw e;
+    });
+    if (r === null) return { respuesta: null, fuga: false, sinPresupuesto: true, costoUsd };
+    costoUsd += r.costoUsd;
+    if (revisarRespuesta(r.datos.respuesta, autorizados, verdad.hechos, verdad.causa.marcadores).ok) return { respuesta: r.datos.respuesta, fuga: false, sinPresupuesto: false, costoUsd };
+  }
+  return { respuesta: null, fuga: true, sinPresupuesto: false, costoUsd };
 }
 
 export async function ejecutarSimulacion(deps: Dependencias, sesion: string, caso: CasoLaboratorio, verdad: VerdadLaboratorio): Promise<ResultadoSimulacion> {
@@ -49,33 +90,12 @@ export async function ejecutarSimulacion(deps: Dependencias, sesion: string, cas
       continue;
     }
     const autorizados = hechosAutorizados(verdad, persona.id, ronda.tipo);
-    let respuesta: string | null = null;
-    let fuga = false;
-    for (let intento = 0; intento < 2 && respuesta === null; intento++) {
-      const r = await llamarMeta(deps, {
-        sesion, proposito: 'lab:simular', rol: 'contributor', esfuerzo: 'minimal', maxTokens: 700, subtope: SUBTOPE_LAB,
-        mensajes: [
-          { role: 'system', content: 'Responde solo como la persona indicada, con los hechos autorizados.' },
-          { role: 'user', content: promptPersona(caso, persona.rol, pregunta, autorizados, intento > 0) },
-        ],
-        salida: salidaRespuestaSimulada,
-        clave: `lab:simular:${caso.id}:${persona.id}:${ronda.tipo}:${n}:${intento}`,
-      }).catch((e: unknown) => {
-        if (e instanceof TopeAlcanzado) return null;
-        throw e;
-      });
-      if (r === null) {
-        sinPresupuesto = true;
-        break;
-      }
-      gastoLabUsd += r.costoUsd;
-      const revision = revisarRespuesta(r.datos.respuesta, autorizados, verdad.hechos, verdad.causa.marcadores);
-      if (revision.ok) respuesta = r.datos.respuesta;
-      else if (intento === 1) fuga = true;
-    }
+    const r = await responderComoPersona(deps, sesion, caso, verdad, persona, ronda.tipo, pregunta, `lab:simular:${caso.id}:${persona.id}:${ronda.tipo}:${n}`);
+    gastoLabUsd += r.costoUsd;
+    if (r.sinPresupuesto) sinPresupuesto = true;
+    const { respuesta, fuga } = r;
     if (respuesta === null) {
-      respuesta = respuestaRespaldo(ronda.tipo);
-      intercambios.push({ n, persona: persona.id, tipoPregunta: ronda.tipo, pregunta, respuesta, hechosRevelados: [], fuga });
+      intercambios.push({ n, persona: persona.id, tipoPregunta: ronda.tipo, pregunta, respuesta: respuestaRespaldo(ronda.tipo), hechosRevelados: [], fuga });
     } else {
       intercambios.push({ n, persona: persona.id, tipoPregunta: ronda.tipo, pregunta, respuesta, hechosRevelados: autorizados.map((h) => h.id), fuga: false });
     }
