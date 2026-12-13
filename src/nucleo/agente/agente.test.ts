@@ -228,6 +228,23 @@ describe('evaluación de causas y criterio de paro', () => {
     expect(criterio).toMatchObject({ cumplido: true, principal: 'C1' });
   });
 
+  it('una fila sin "no es" no se usa para probar causas: no hay distinción contra la cual probar (Kepner y Tregoe)', () => {
+    const e = probado();
+    const vacia = { texto: '', evidencia: [] };
+    e.esNoEs!.push({ id: 'R3', dimension: 'donde', pregunta: 'Dónde', es: { texto: 'En citas de la mañana', evidencia: ['E2-A01'] }, noEs: vacia, distincion: vacia, cambio: vacia });
+    e.juicios.push({ causa: 'C1', fila: 'R3', veredicto: 'sin_datos', razon: 'No hay contraste', evidencia: [] });
+    const causas = evaluarCausas(e, nivelesDe(e));
+    expect(causas[0]).toMatchObject({ id: 'C1', estado: 'explica_todo', principal: true });
+    expect(criterioDeParo(e, causas)).toMatchObject({ cumplido: true, principal: 'C1' });
+  });
+
+  it('una fila con "no es" sin evidencia tampoco cuenta como fila de prueba', () => {
+    const e = probado();
+    e.esNoEs![1] = { ...e.esNoEs![1], noEs: { texto: 'Antes de febrero', evidencia: [] } };
+    // Con una sola fila completa, C1 la explica pero el criterio sigue pidiendo 2 filas con contraste.
+    expect(criterioDeParo(e, evaluarCausas(e, nivelesDe(e))).cumplido).toBe(false);
+  });
+
   it('una principal con N2 no basta: falta corroborarla', () => {
     const e = probado();
     e.causas[0].evidencia = ['E2-A02'];

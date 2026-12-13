@@ -8,7 +8,9 @@ import type { Casilla, CausaEvaluada, EstadoAgente, EstadoCriterio } from './tip
 // con brecha en la crónica.
 export function filasDePrueba(e: EstadoAgente): string[] {
   if (e.seleccion?.ruta === 'cronica') return (e.weisbord ?? []).filter((h) => h.estado === 'brecha').map((h) => h.id);
-  return (e.esNoEs ?? []).map((f) => f.id);
+  // Kepner y Tregoe prueban una causa contra la distinción entre lo que es y lo que no es: una fila
+  // sin "no es" con evidencia no tiene contra qué probarse y no cuenta (corrida real del 13 dic).
+  return (e.esNoEs ?? []).filter((f) => f.es.texto.trim() && f.es.evidencia.length > 0 && f.noEs.texto.trim() && f.noEs.evidencia.length > 0).map((f) => f.id);
 }
 
 const nivelDe = (niveles: ReadonlyMap<string, NivelCalculado>, id: string): Nivel => niveles.get(id)?.nivel ?? 0;
