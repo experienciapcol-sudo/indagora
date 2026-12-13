@@ -1,6 +1,6 @@
 // Entrevistas dirigidas por código: aislamiento por hechosAutorizados, fuga, reintento y respaldo.
 import type { Dependencias } from '../meta/cliente';
-import { llamarMeta } from '../meta/cliente';
+import { ErrorMeta, llamarMeta } from '../meta/cliente';
 import { hechosAutorizados, revisarRespuesta, respuestaRespaldo } from '../../nucleo/laboratorio/revelacion';
 import { fuentesDeIntercambios, fuenteDocumento, planDeRondas, preguntaDeRonda } from '../../nucleo/laboratorio/entrevistas';
 import type { CasoLaboratorio, Intercambio, PersonaSimulada, TipoPregunta, VerdadLaboratorio } from '../../nucleo/laboratorio/tipos';
@@ -41,9 +41,10 @@ export async function responderComoPersona(
 ): Promise<RespuestaPersona> {
   const autorizados = hechosAutorizados(verdad, persona.id, tipo);
   let costoUsd = 0;
+  let fugo = false;
   for (let intento = 0; intento < 2; intento++) {
     const r = await llamarMeta(deps, {
-      sesion, proposito: 'lab:simular', rol: 'contributor', esfuerzo: 'minimal', maxTokens: 700, subtope: SUBTOPE_LAB,
+      sesion, proposito: 'lab:simular', rol: 'contributor', esfuerzo: 'minimal', maxTokens: 1000, subtope: SUBTOPE_LAB,
       mensajes: [
         { role: 'system', content: 'Responde solo como la persona indicada, con los hechos autorizados.' },
         { role: 'user', content: promptPersona(caso, persona.rol, pregunta, autorizados, intento > 0) },
@@ -52,13 +53,18 @@ export async function responderComoPersona(
       clave: `${clave}:${intento}`,
     }).catch((e: unknown) => {
       if (e instanceof TopeAlcanzado) return null;
+      // Una respuesta cortada, inválida o una falla de red cuenta como intento fallido: quien llama
+      // responde sin modelo en vez de detener la entrevista. La configuración sí se reporta.
+      if (e instanceof ErrorMeta && e.tipo !== 'config') return 'fallida' as const;
       throw e;
     });
     if (r === null) return { respuesta: null, fuga: false, sinPresupuesto: true, costoUsd };
+    if (r === 'fallida') continue;
     costoUsd += r.costoUsd;
     if (revisarRespuesta(r.datos.respuesta, autorizados, verdad.hechos, verdad.causa.marcadores).ok) return { respuesta: r.datos.respuesta, fuga: false, sinPresupuesto: false, costoUsd };
+    fugo = true;
   }
-  return { respuesta: null, fuga: true, sinPresupuesto: false, costoUsd };
+  return { respuesta: null, fuga: fugo, sinPresupuesto: false, costoUsd };
 }
 
 export async function ejecutarSimulacion(deps: Dependencias, sesion: string, caso: CasoLaboratorio, verdad: VerdadLaboratorio): Promise<ResultadoSimulacion> {

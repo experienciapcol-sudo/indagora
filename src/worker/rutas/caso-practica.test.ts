@@ -146,6 +146,18 @@ describe('práctica con empresa simulada', () => {
     expect(respaldo.respuesta).not.toContain('lista de espera');
   });
 
+  it('si la respuesta del modelo se corta (max_tokens), responde sin modelo en vez de fallar', async () => {
+    const cortada = new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '{"respuesta":"Cada día ve' } }], usage: { prompt_tokens: 800, completion_tokens: 700 } }), { status: 200 });
+    const f = vi.fn(async () => cortada.clone());
+    vi.stubGlobal('fetch', f);
+    const { pedir, id } = await practicaAbierta(env(true));
+    const r = await pedir('POST', `/api/caso/${id}/simular`, { casilla: 'desviacion.ocurre', texto: '¿Qué pasó?' });
+    expect(r.status).toBe(200);
+    const d = (await r.json()) as Simulada;
+    expect(d.sinModelo).toBe(true);
+    expect(d.respuesta).toContain('Avisamed');
+  });
+
   it('solo simula en una práctica con una entrevista abierta de una persona de la empresa', async () => {
     sinLlamadas();
     const amb = env(true);
