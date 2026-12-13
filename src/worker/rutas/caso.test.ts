@@ -182,3 +182,22 @@ describe('caso guiado: entrevista propia', () => {
     expect((await pedir('GET', `/api/caso/${idAgente}`)).status).toBe(404);
   });
 });
+
+describe('bucle del diagnóstico: rechazos seguidos', () => {
+  it('tres movimientos seguidos rechazados por las guardas terminan el caso en espera, sin gastar más pasos', async () => {
+    metaDelTaller(Array.from({ length: 10 }, () => ({ accion: 'probar_causas' })));
+    const { pedir } = cliente(env());
+    const r = (await (await pedir('POST', '/api/caso', { guion: 'taller' })).json()) as R;
+    const id = r.vista.agente.estado.id;
+    await pedir('POST', `/api/caso/${id}/entrevista`, { fuente: 'E1' });
+    await pedir('POST', `/api/caso/${id}/cerrar-entrevista`);
+    let v: VistaCaso = r.vista;
+    for (let i = 0; i < 3; i++) {
+      expect(v.agente.estado.terminado).toBeNull();
+      v = ((await (await pedir('POST', `/api/caso/${id}/diagnostico/paso`, {})).json()) as R).vista;
+    }
+    expect(v.agente.estado.terminado?.motivo).toBe('espera');
+    expect(v.agente.estado.terminado?.detalle).toContain('3 movimientos seguidos');
+    expect(v.agente.estado.traza.filter((ev) => ev.tipo === 'rechazo' && ev.origen === 'guarda').length).toBeGreaterThanOrEqual(3);
+  });
+});

@@ -54,6 +54,13 @@ export interface Ejecucion extends Gasto {
 }
 
 
+// Tiempo de espera por llamada. Probar causas (esfuerzo medio, hasta 12 000 tokens) tardó más de
+// 60 s en la corrida real del 13 dic: 4 esperas vencidas cargaron 0.22 USD sin respuesta.
+export const TIMEOUT_PRUEBA_MS = 180_000;
+export function timeoutDe(proposito: string): number | undefined {
+  return proposito === 'agente:prueba' ? TIMEOUT_PRUEBA_MS : undefined;
+}
+
 async function llamar<T>(x: Contexto, proposito: string, esfuerzo: Esfuerzo, tarea: string, salida: Salida<T>, maxTokens: number) {
   const mensajes: Mensaje[] = [
     { role: 'system', content: P.INSTRUCCIONES_AGENTE },
@@ -62,7 +69,8 @@ async function llamar<T>(x: Contexto, proposito: string, esfuerzo: Esfuerzo, tar
   ];
   // Misma entrada, misma clave: DEMO_MODE reproduce la corrida grabada paso por paso.
   const clave = `agente:${await sha256Hex(JSON.stringify({ v: VERSION_AGENTE, nombre: salida.nombre, esquema: salida.jsonSchema, esfuerzo, mensajes }))}`;
-  return llamarMeta(x.deps, {
+  const timeoutMs = timeoutDe(proposito);
+  return llamarMeta(timeoutMs ? { ...x.deps, timeoutMs } : x.deps, {
     sesion: x.sesion,
     proposito,
     rol: 'agente',

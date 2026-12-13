@@ -13,6 +13,25 @@ import { decidir, ejecutar, type Contexto } from './ejecutores';
 
 // Tres errores seguidos de la API terminan el caso: seguir solo gastaría pasos.
 const MAX_ERRORES_SEGUIDOS = 3;
+// Tres movimientos del decisor seguidos rechazados por las guardas: con las fuentes actuales no
+// queda un paso posible y seguir solo gastaría el presupuesto (corrida real del 13 dic: 10 pasos así).
+const MAX_RECHAZOS_SEGUIDOS = 3;
+
+// Pasos finales de la traza que terminaron en un rechazo de guarda, sin resultado ni error.
+function rechazosSeguidos(e: EstadoAgente): number {
+  const pasos = [...new Set(e.traza.map((ev) => ev.paso))];
+  let n = 0;
+  for (let i = pasos.length - 1; i >= 0; i--) {
+    const eventos = e.traza.filter((ev) => ev.paso === pasos[i]);
+    const rechazado = eventos.some((ev) => ev.tipo === 'rechazo' && ev.origen === 'guarda') && !eventos.some((ev) => ev.tipo === 'resultado' || ev.tipo === 'error');
+    if (!rechazado) break;
+    n++;
+  }
+  return n;
+}
+
+const textoEspera = (espera: string[]) =>
+  espera.length ? espera.join('; ') : 'aportar entrevistas o documentos nuevos, porque con las fuentes actuales no queda ningún paso de análisis posible';
 
 function contexto(deps: Dependencias, sesion: string, e: EstadoAgente, indicacion: string | null = null): Contexto {
   const niveles = nivelesDe(e);
@@ -81,13 +100,17 @@ async function correr(deps: Dependencias, sesion: string, e: EstadoAgente, elegi
     const veredicto = revisarDecision(e, decision, x.causas);
     if (!veredicto.ok) {
       anotar(e, { paso, tipo: 'rechazo', origen: 'guarda', accion, motivo: veredicto.motivo, detalle: veredicto.detalle, clave: veredicto.clave, ...(veredicto.datos ? { datos: veredicto.datos } : {}) });
+      if (!dirigido && rechazosSeguidos(e) >= MAX_RECHAZOS_SEGUIDOS) {
+        const espera = esperaDelConsultor(e, x.causas, x.niveles, x.criterio);
+        terminar(e, 'espera', `${MAX_RECHAZOS_SEGUIDOS} movimientos seguidos rechazados por el código. Entrega parcial: ${x.criterio.faltantes.join('; ') || 'nada'}. Para seguir, el consultor puede: ${textoEspera(espera)}.`);
+      }
       return e.traza.slice(desde);
     }
     if (decision.accion === 'detenerse') {
       // La guarda solo lo aprueba con el criterio cumplido o si lo que falta depende del consultor.
       const espera = esperaDelConsultor(e, x.causas, x.niveles, x.criterio);
       if (x.criterio.cumplido) terminar(e, 'criterio', `Criterio de paro cumplido: ${x.criterio.principal} es la causa principal.`);
-      else terminar(e, 'espera', `Entrega parcial: ${x.criterio.faltantes.join('; ')}. Para seguir, el consultor puede: ${espera.length ? espera.join('; ') : 'aportar entrevistas o documentos nuevos, porque con las fuentes actuales no queda ningún paso de análisis posible'}.`);
+      else terminar(e, 'espera', `Entrega parcial: ${x.criterio.faltantes.join('; ')}. Para seguir, el consultor puede: ${textoEspera(espera)}.`);
       return e.traza.slice(desde);
     }
 

@@ -6,6 +6,7 @@ import { crearEstado } from '../../nucleo/agente/estado';
 import type { Afirmacion } from '../../nucleo/tipos';
 import { nombreCasilla } from '../../nucleo/entrevista/simple';
 import { bloqueEvidencia, tareaEsNoEs, TAREA_ES_NO_ES } from './prompts';
+import { TIMEOUT_PRUEBA_MS, timeoutDe } from './ejecutores';
 
 const afirmacion = (id: string, fuente: string, turno: number, cita: string): Afirmacion =>
   ({ id, fuente, tipoFuente: 'entrevista', rol: 'Dentista titular', modalidad: 'transcripcion', hablante: 'Dentista', turnos: [turno], oraciones: [`${fuente}-00${turno}`], cita, resumen: cita, tema: 'citas', tipo: 'hecho', primeraMano: true, rasgos: [], alertas: [], especificidad: [] }) as unknown as Afirmacion;
@@ -42,5 +43,13 @@ describe('tareaEsNoEs', () => {
     expect(t.startsWith(TAREA_ES_NO_ES)).toBe(true);
     expect(t).toContain('Los pacientes en tratamiento casi nunca faltan (E3-A04)');
     expect(t).toMatch(/no_es/);
+  });
+});
+
+describe('timeoutDe', () => {
+  it('probar causas espera 180 s; las demás llamadas usan el tiempo del cliente', () => {
+    expect(timeoutDe('agente:prueba')).toBe(TIMEOUT_PRUEBA_MS);
+    expect(TIMEOUT_PRUEBA_MS).toBe(180_000);
+    expect(timeoutDe('agente:es_no_es')).toBeUndefined();
   });
 });
