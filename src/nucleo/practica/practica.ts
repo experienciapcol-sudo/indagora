@@ -4,7 +4,7 @@
 // viaje en el paquete del navegador.
 import { comparar } from '../laboratorio/comparar';
 import { hechosAutorizados, respuestaRespaldo } from '../laboratorio/revelacion';
-import { normalizarTexto } from '../laboratorio/normalizar';
+import { contieneTermino, normalizarTexto } from '../laboratorio/normalizar';
 import type { CasoLaboratorio, Hecho, PersonaSimulada, ResultadoComparacion, TipoPregunta, VerdadLaboratorio } from '../laboratorio/tipos';
 import type { Encuadre } from '../entrevista/tipos';
 
@@ -77,11 +77,22 @@ export interface Revelacion {
   mecanismo: string;
   distractores: { enunciado: string; porQueEngana: string }[];
   comparacion: ResultadoComparacion;
+  // La primera causa candidata del diagnóstico que nombra la causa plantada (al menos un
+  // marcador), aunque no se haya confirmado. null si ninguna la nombra.
+  entreCandidatas: { id: string; enunciado: string } | null;
 }
 
 // Solo al terminar el diagnóstico: la causa plantada contra la causa principal del agente.
-export function revelacionDe(v: VerdadLaboratorio, causaPrincipalAgente: string | null, textosEvidencia: string[]): Revelacion {
+export function revelacionDe(
+  v: VerdadLaboratorio,
+  causaPrincipalAgente: string | null,
+  textosEvidencia: string[],
+  candidatas: readonly { id: string; enunciado: string }[] = [],
+): Revelacion {
+  const nombra = (c: { enunciado: string }) => v.causa.marcadores.some((m) => contieneTermino(normalizarTexto(c.enunciado), m));
+  const entre = candidatas.find(nombra);
   return {
+    entreCandidatas: entre ? { id: entre.id, enunciado: entre.enunciado } : null,
     causa: v.causa.enunciado,
     mecanismo: v.causa.mecanismo,
     distractores: v.distractores.map((d) => ({ enunciado: d.enunciado, porQueEngana: d.porQueEngana })),

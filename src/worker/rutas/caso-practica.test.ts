@@ -176,6 +176,17 @@ describe('práctica con empresa simulada', () => {
     expect((await pedir('POST', `/api/caso/${id}/documento`, { fuente: 'D1' })).status).toBe(400);
   });
 
+  it('al cerrar una entrevista guiada, el estado del agente sabe a qué casilla respondía cada turno', async () => {
+    sinLlamadas();
+    const amb = env(true);
+    const { pedir, id, sesion } = await practicaAbierta(amb);
+    await pedir('POST', `/api/caso/${id}/pregunta`, { casilla: 'desviacion.ocurre', plantilla: 'es:desviacion.ocurre', texto: '¿Qué pasó?', editada: false, estado: 'respondida', respuesta: 'Huecos en la agenda.' });
+    await pedir('POST', `/api/caso/${id}/pregunta`, { casilla: 'desviacion.contraste', plantilla: 'es:desviacion.contraste', texto: '¿Algo parecido que sí funcione?', editada: false, estado: 'respondida', respuesta: 'Las citas del mismo día se cumplen.' });
+    await pedir('POST', `/api/caso/${id}/cerrar-entrevista`);
+    const f = (await leerCaso(amb.DB, id, sesion()))!;
+    expect(f.estado.casillasPorTurno).toEqual({ 'E1#2': 'desviacion.ocurre', 'E1#4': 'desviacion.contraste' });
+  });
+
   it('la revelación solo existe al terminar el diagnóstico', async () => {
     sinLlamadas();
     const amb = env(true);

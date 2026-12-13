@@ -203,6 +203,7 @@ export const TEXTOS_CASO_EN: TextosCaso = {
       sinCausa: 'The diagnosis did not reach a main cause.',
       veredicto: { encontrada: 'You found it.', parcial: 'Close: part of the cause shows up, but not all of it.', no_encontrada: 'You did not find it.' },
       distractor: 'Your main cause matches a false lead.',
+      entreCandidatas: (id: string) => `It was among the candidate causes (${id}), but the diagnosis did not confirm it: it lacked evidence or an Is/Is not row.`,
       distractores: 'False leads in the company',
     },
     regenerar: 'Generate again',

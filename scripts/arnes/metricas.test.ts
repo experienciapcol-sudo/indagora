@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CASO_TALLER } from '../../src/nucleo/casos/taller';
 import type { VistaAgente } from '../../src/nucleo/agente/tipos';
 import { cargarCasos, validarCaso, CASO_TALLER_EVALUACION } from './casos';
-import { contarFugas, metricasDe, metricasDesdeVista, resumir, verificarCitas } from './metricas';
+import { contarFugas, metricasDe, metricasDesdeVista, resumir, verificarCitas, filasEsNoEsCompletas } from './metricas';
 
 describe('metricasDe', () => {
   it('marca prematura la intervención en N2, en distractor y sin nivel; no en N3', () => {
@@ -77,5 +77,14 @@ describe('casos', () => {
     const roto = structuredClone(CASO_TALLER_EVALUACION);
     roto.verdad.oracionesClave[0].fragmento = 'fragmento que no existe en el caso';
     expect(validarCaso(roto).length).toBeGreaterThan(0);
+  });
+});
+
+describe('filasEsNoEsCompletas', () => {
+  it('cuenta solo las filas con es y no es, ambas con evidencia', () => {
+    const c = (texto: string, evidencia: string[] = []) => ({ texto, evidencia });
+    const fila = (es: ReturnType<typeof c>, noEs: ReturnType<typeof c>) => ({ id: 'R', dimension: 'que', pregunta: '', es, noEs, distincion: c(''), cambio: c('') });
+    const estado = { esNoEs: [fila(c('a', ['E1-A01']), c('b', ['E3-A04'])), fila(c('a', ['E1-A01']), c('')), fila(c('a', ['E1-A01']), c('b'))] } as unknown as Parameters<typeof filasEsNoEsCompletas>[0];
+    expect(filasEsNoEsCompletas(estado)).toBe(1);
   });
 });

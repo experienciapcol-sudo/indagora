@@ -152,7 +152,7 @@ export async function ejecutar(x: Contexto, d: Decision & { accion: Exclude<Acci
         'es_no_es',
         z.object({ filas: z.array(z.object({ dimension: z.enum(DIMENSIONES), pregunta: z.string(), es: c, no_es: c, distincion: c, cambio: c })) }) as z.ZodType<{ filas: FilaModelo[] }>,
       );
-      const r = await llamar(x, 'agente:es_no_es', 'low', P.TAREA_ES_NO_ES, salida, 6000);
+      const r = await llamar(x, 'agente:es_no_es', 'low', P.tareaEsNoEs(e), salida, 6000);
       const a = aplicarEsNoEs(e, r.datos.filas);
       invalidarDesde(e, 'causas'); // las filas se renumeran: los juicios anteriores apuntarían a otras
       e.esNoEs = a.esNoEs;

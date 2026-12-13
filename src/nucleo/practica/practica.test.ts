@@ -85,6 +85,16 @@ describe('revelacionDe', () => {
     expect(r.distractores.length).toBe(dental.verdad.distractores.length);
     expect(r.comparacion.veredicto).toBe('encontrada');
   });
+  it('dice si la causa plantada estaba entre las candidatas aunque no se confirmara (corrida del 10 dic)', () => {
+    const candidatas = [
+      { id: 'C1', enunciado: 'Los avisos de Avisamed se envían al teléfono viejo de la ficha y el paciente no recibe el recordatorio.' },
+      { id: 'C2', enunciado: 'Desde marzo se apartan dos sillones extra contando con que alguien va a faltar.' },
+    ];
+    const r = revelacionDe(dental.verdad, null, [], candidatas);
+    expect(r.comparacion.veredicto).toBe('no_encontrada');
+    expect(r.entreCandidatas).toEqual(candidatas[0]);
+    expect(revelacionDe(dental.verdad, null, [], [candidatas[1]]).entreCandidatas).toBeNull();
+  });
   it('sin causa principal el veredicto es no encontrada', () => {
     expect(revelacionDe(dental.verdad, null, []).comparacion.veredicto).toBe('no_encontrada');
   });

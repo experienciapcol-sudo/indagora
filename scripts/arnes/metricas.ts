@@ -48,6 +48,12 @@ export function casillasSinOracionDe(e: VistaAgente['estado']): number {
   return casillas.filter((c) => c.texto.trim() !== '' && c.evidencia.length === 0).length;
 }
 
+// Filas del Es/No Es con "es" y "no es" con evidencia: el criterio de paro pide al menos 2. Mide el
+// cambio del 13 dic (el modelo ve qué casilla respondía cada afirmación y el contraste de la desviación).
+export function filasEsNoEsCompletas(e: VistaAgente['estado']): number {
+  return (e.esNoEs ?? []).filter((f) => f.es.texto.trim() && f.es.evidencia.length && f.noEs.texto.trim() && f.noEs.evidencia.length).length;
+}
+
 export function metricasDesdeVista(v: VistaAgente, caso: CasoEvaluacion, citasInvalidasAtrapadas: number): Metricas {
   const evaluada = new Map(v.causas.map((c) => [c.id, c]));
   const enunciado = new Map(v.estado.causas.map((c) => [c.id, c.enunciado]));

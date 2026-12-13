@@ -50,6 +50,7 @@ export function RevelacionPractica({ casoId }: { casoId: string }) {
           <p className={`veredicto ${veredicto}`} role="status">
             {T.veredicto[veredicto]} {r.comparacion.distractorPrincipal && T.distractor}
           </p>
+          {veredicto !== 'encontrada' && r.entreCandidatas && <p className="aviso">{T.entreCandidatas(r.entreCandidatas.id)}</p>}
           <div className="rejilla2">
             <div>
               <h3>{T.plantada}</h3>

@@ -208,6 +208,9 @@ export interface EstadoAgente {
   hechas: { firma: string; leidas: number }[];
   traza: EventoTraza[];
   terminado: Terminado | null;
+  // Entrevistas guiadas: a qué casilla iba la pregunta de cada turno de respuesta ("E3#4" →
+  // "es_no_es.que.no_es"). Es contexto para el modelo; las casillas las sigue revisando el código.
+  casillasPorTurno?: Record<string, string>;
 }
 
 export type EstadoCausa = 'sin_probar' | 'explica_todo' | 'descartada' | 'incompleta';

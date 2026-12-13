@@ -3,6 +3,8 @@
 // solo al leer fuentes o confirmar corroboraciones) y al final la tarea y el estado.
 import { recortar } from '../../nucleo/agente/aplicar';
 import { NOMBRE_NIVEL } from '../../nucleo/niveles';
+import { nombreCasilla } from '../../nucleo/entrevista/simple';
+import type { IdCasilla } from '../../nucleo/entrevista/tipos';
 import type { NivelCalculado } from '../../nucleo/tipos';
 import type { CausaEvaluada, EstadoAgente, EstadoCriterio, EventoTraza, Casilla } from '../../nucleo/agente/tipos';
 
@@ -31,7 +33,9 @@ export function bloqueEvidencia(e: EstadoAgente, niveles: ReadonlyMap<string, Ni
   const afirmaciones = e.afirmaciones.map((a) => {
     const n = niveles.get(a.id);
     const marcas = [n?.contradicha ? 'contradicha' : '', a.primeraMano ? '' : 'de oídas'].filter(Boolean);
-    return `${a.id} · ${a.rol} · N${n?.nivel ?? 0} · ${TIPO[a.tipo]}${marcas.length ? ` · ${marcas.join(', ')}` : ''} · "${recortar(a.cita, 260)}"`;
+    const pregunta = a.turnos.map((t) => e.casillasPorTurno?.[`${a.fuente}#${t}`]).find(Boolean);
+    const responde = pregunta ? ` · responde a: ${nombreCasilla(pregunta as IdCasilla, 'es') ?? pregunta}` : '';
+    return `${a.id} · ${a.rol} · N${n?.nivel ?? 0} · ${TIPO[a.tipo]}${marcas.length ? ` · ${marcas.join(', ')}` : ''}${responde} · "${recortar(a.cita, 260)}"`;
   });
   return [
     `Objetivo del consultor: ${e.objetivo}`,
@@ -152,6 +156,23 @@ export const TAREA_ES_NO_ES = `Tarea: especifica la desviación con el Es/No Es 
 - distincion: qué tiene de particular lo que es frente a lo que no es.
 - cambio: qué cambió en esa distinción, y cuándo.
 Toda casilla con texto lleva evidencia. Si no hay evidencia, deja la casilla vacía (texto y evidencia vacíos). No pongas opiniones como hechos.`;
+
+// La tarea con la desviación ya enunciada: su contraste (lo parecido que sí funciona) es el "no
+// es" natural de alguna fila. Sin desviación, la tarea de siempre.
+export function tareaEsNoEs(e: EstadoAgente): string {
+  const d = e.desviacion;
+  if (!d) return TAREA_ES_NO_ES;
+  return [
+    TAREA_ES_NO_ES,
+    '',
+    'Desviación ya enunciada (úsala; no la repitas como fila):',
+    `- Qué ocurre: ${casilla(d.ocurre)}`,
+    `- Desde cuándo: ${casilla(d.desdeCuando)}`,
+    `- Cuánto: ${casilla(d.cuanto)}`,
+    `- Contraste, lo parecido que sí funciona: ${casilla(d.contraste)}`,
+    'El contraste y las afirmaciones que "responden a" un "no es" suelen ser el no_es de una fila: colócalos en la fila que corresponda (qué, dónde, cuándo o cuánto) con su evidencia.',
+  ].join('\n');
+}
 
 export const TAREA_WEISBORD = `Tarea: barre las seis casillas de Weisbord: propositos, estructura, relaciones, recompensas, liderazgo y mecanismos (de apoyo). Para cada una: estado "brecha", "sin_brecha" o "sin_datos", y el hallazgo con su evidencia. Sin evidencia: "sin_datos" con texto y evidencia vacíos.`;
 

@@ -21,7 +21,7 @@ import type { EventoTraza } from '../../nucleo/agente/tipos';
 import { CASO_TALLER } from '../../nucleo/casos/taller';
 import { ENCUADRE_TALLER, GUION_TALLER } from '../../nucleo/casos/taller.guion';
 import { CATALOGO, casillasDe } from '../../nucleo/entrevista/catalogo';
-import { armarFuente, fijarTurnos } from '../../nucleo/entrevista/fuente';
+import { armarFuente, etiquetasPorTurno, fijarTurnos } from '../../nucleo/entrevista/fuente';
 import { cargarGuion } from '../../nucleo/entrevista/guion';
 import { abrirEntrevista, cerrarEntrevista, crearEntrevista, registrarPregunta, resolverPregunta } from '../../nucleo/entrevista/registro';
 import type { Idioma } from '../../nucleo/entrevista/tipos';
@@ -236,6 +236,9 @@ rutasCaso.post('/caso/:id/cerrar-entrevista', async (c) => {
       const armada = armarFuente(ent, abierta);
       fijarTurnos(ent, armada.turnos);
       fuente = armada.fuente;
+      // El modelo ve a qué casilla respondía cada turno (corrida real del 10 dic: sin esto, el
+      // Es/No Es dejaba fuera los "no es" que el consultor sí preguntó).
+      f.estado.casillasPorTurno = Object.fromEntries(etiquetasPorTurno(ent));
     }
     agregarFuente(f.estado, fuente);
     if (ent.paso === 'inicial') ent.paso = 'roles';
@@ -371,5 +374,5 @@ rutasCaso.get('/caso/:id/revelacion', async (c) => {
   const vistaAgente = vistaDe(f.estado, await resumen(c.env.DB, sesion));
   const causa = causaPrincipalDelAgente(f.estado, vistaAgente);
   const evidencia = f.estado.afirmaciones.map((a) => `${a.cita} ${a.resumen}`);
-  return c.json(revelacionDe(practica.verdad, causa, evidencia));
+  return c.json(revelacionDe(practica.verdad, causa, evidencia, f.estado.causas.map((x) => ({ id: x.id, enunciado: x.enunciado }))));
 });

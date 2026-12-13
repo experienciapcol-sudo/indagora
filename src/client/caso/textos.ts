@@ -209,6 +209,7 @@ export const TEXTOS_CASO_ES = {
       sinCausa: 'El diagnóstico no llegó a una causa principal.',
       veredicto: { encontrada: 'La encontraste.', parcial: 'La rozaste: parte de la causa aparece, pero no completa.', no_encontrada: 'No la encontraste.' } as Record<'encontrada' | 'parcial' | 'no_encontrada', string>,
       distractor: 'Tu causa principal coincide con una pista falsa.',
+      entreCandidatas: (id: string) => `Estaba entre las causas candidatas (${id}), pero el diagnóstico no la confirmó: le faltó evidencia o una fila del Es/No es.`,
       distractores: 'Pistas falsas que había en la empresa',
     },
     regenerar: 'Volver a generar',
