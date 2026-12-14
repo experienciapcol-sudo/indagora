@@ -9,6 +9,7 @@ import { cambiarIdioma, idioma, type Idioma } from '../idioma';
 import * as api from './api';
 import { ContextoEvidencia, Cita, type EstadoCita } from './Evidencia';
 import { CLAVE_INTRO, Intro } from './Intro';
+import { IconoArriba, IconoCheck, IconoInfo, IconoMas } from './Iconos';
 import { pasoAlCargar, pasoMaximo, pasosHechos, resumenMovil, type DatoChip, type NumPaso } from './logica';
 import { Panel } from './Panel';
 import { PasoDiagnostico } from './PasoDiagnostico';
@@ -323,54 +324,72 @@ export default function AppCaso() {
       <a className="solo-lectores" href="#trabajo">
         {T.saltar}
       </a>
-      <header className="enc">
-        <span className="marca">
-          Indagora<small>{T.lema}</small>
-        </span>
-        {v?.entrevista.guion && <span className="insignia">{T.casoFicticio}</span>}
-        {v?.entrevista.practica && <span className="insignia">{T.practicaInsignia}</span>}
-        <span className="esp" />
-        <button type="button" className="enlace-boton" onClick={() => setIntro(true)}>
-          {T.comoFunciona}
-        </button>
-        {v && (
-          <button type="button" className="enlace-boton" onClick={nuevoCaso}>
-            {T.nuevoCaso}
-          </button>
-        )}
-        <span className="segmentado" role="group" aria-label={T.idioma}>
-          {(['es', 'en'] as Idioma[]).map((x) => (
-            <button key={x} type="button" lang={x} aria-pressed={idioma === x} onClick={() => idioma !== x && cambiarIdioma(x)}>
-              {x.toUpperCase()}
-            </button>
-          ))}
-        </span>
-      </header>
-      <nav className="pasos" aria-label={T.pasos.etiqueta}>
-        {T.pasos.nombres.map((nombre, i) => {
-          const p = (i + 1) as NumPaso;
-          const hecho = hechos.has(p) && p !== paso;
-          return (
-            <span key={p} style={{ display: 'contents' }}>
-              {i > 0 && (
-                <span className="sep" aria-hidden="true">
-                  ›
-                </span>
-              )}
-              <button
-                type="button"
-                className={`paso${hecho ? ' hecho' : ''}`}
-                aria-current={p === paso ? 'step' : undefined}
-                disabled={p > max || cargando}
-                onClick={() => (p === 6 ? void verResultados() : ir(p))}
-              >
-                <span className="num">{hecho ? '✓' : p}</span>
-                {nombre}
-              </button>
+      <div className="app">
+        <aside className="lateral" aria-label={T.lateral.menu}>
+          <div className="marca">
+            <span className="logo" aria-hidden="true">
+              I
             </span>
-          );
-        })}
-      </nav>
+            <span>Indagora</span>
+          </div>
+          <p className="grupo-lat">{T.lateral.caso}</p>
+          <nav className="pasos" aria-label={T.pasos.etiqueta}>
+            {T.pasos.nombres.map((nombre, i) => {
+              const p = (i + 1) as NumPaso;
+              const hecho = hechos.has(p) && p !== paso;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  className={`paso${hecho ? ' hecho' : ''}`}
+                  aria-current={p === paso ? 'step' : undefined}
+                  disabled={p > max || cargando}
+                  onClick={() => (p === 6 ? void verResultados() : ir(p))}
+                >
+                  <span className="num" aria-hidden="true">
+                    {hecho ? <IconoCheck /> : p}
+                  </span>
+                  <span className="nombre-paso">{nombre}</span>
+                </button>
+              );
+            })}
+          </nav>
+          <p className="grupo-lat">{T.lateral.ayuda}</p>
+          <div className="enlaces-lat">
+            <button type="button" className="item-lat" onClick={() => setIntro(true)}>
+              <IconoInfo />
+              {T.comoFunciona}
+            </button>
+            {v && (
+              <button type="button" className="item-lat" onClick={nuevoCaso}>
+                <IconoMas />
+                {T.nuevoCaso}
+              </button>
+            )}
+          </div>
+          <div className="pie-lat">
+            <span className="segmentado" role="group" aria-label={T.idioma}>
+              {(['es', 'en'] as Idioma[]).map((x) => (
+                <button key={x} type="button" lang={x} aria-pressed={idioma === x} onClick={() => idioma !== x && cambiarIdioma(x)}>
+                  {x.toUpperCase()}
+                </button>
+              ))}
+            </span>
+            <span className="lema">{T.lema}</span>
+          </div>
+        </aside>
+        <div className="contenido">
+          <header className="barra-sup">
+            <span className="migas">
+              <span className="caso-nombre">{v?.agente.estado.titulo ?? T.lateral.sinCaso}</span>
+              <span className="sep" aria-hidden="true">
+                /
+              </span>
+              <span className="actual">{T.pasos.nombres[paso - 1]}</span>
+            </span>
+            {v?.entrevista.guion && <span className="insignia">{T.casoFicticio}</span>}
+            {v?.entrevista.practica && <span className="insignia">{T.practicaInsignia}</span>}
+          </header>
       <div className="diseno">
         <main id="trabajo" tabIndex={-1} ref={trabajo}>
           {error && (
@@ -396,10 +415,12 @@ export default function AppCaso() {
           />
         </aside>
       </div>
+        </div>
+      </div>
       <div className="barra-movil">
         <button type="button" aria-controls="panel" aria-expanded={panelAbierto} aria-label={T.panel.abrir} onClick={() => setPanelAbierto(true)}>
           <span>{T.panel.movil(movil.elegidas, movil.porcentaje)}</span>
-          <span aria-hidden="true">▴</span>
+          <IconoArriba />
         </button>
       </div>
       <Cita estado={cita} />

@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import type { Encuadre } from '../../nucleo/entrevista/tipos';
 import { CASOS_PREPARADOS_PUBLICOS } from '../../nucleo/laboratorio/casosPublicos';
-import { Quien } from './Evidencia';
 import { TEXTOS_CASO } from './textos';
 
 interface Props {
@@ -66,42 +65,45 @@ export function PasoEncuadre({ encuadre, ocupado, onEmpezar, onTaller, onPractic
   }
 
   return (
-    <div className="tarjeta">
-      <h1>{T.titulo}</h1>
-      <p className="ayuda">
-        <Quien q="tu" />
-        {T.ayuda}
-      </p>
-      <div className="aviso">
-        <div className="acciones" style={{ marginTop: 0 }}>
-          <button type="button" className="boton" disabled={ocupado} onClick={onTaller}>
-            {T.taller}
-          </button>
-        </div>
-        <p className="micro" style={{ margin: '6px 0 0' }}>
-          {T.tallerAyuda}
-        </p>
+    <>
+      <div className="encabezado-pagina">
+        <h1>{T.titulo}</h1>
+        <p className="ayuda">{T.ayuda}</p>
       </div>
-      <details className="aviso practica">
-        <summary>
-          <b>{T.practica}</b>
-        </summary>
-        <p className="micro">{T.practicaAyuda}</p>
-        <ul className="lista-practica">
+      <section className="tarjeta lista" aria-labelledby="t-empezar">
+        <div className="tarjeta-cab">
+          <h2 id="t-empezar">{T.empezarTitulo}</h2>
+          <p className="ayuda">{T.empezarAyuda}</p>
+        </div>
+        <ul className="filas">
+          <li className="sub">{T.grupoEjemplo}</li>
+          <li className="fila">
+            <div>
+              <b>{T.tallerTitulo}</b>
+              <div className="micro">{T.tallerAyuda}</div>
+            </div>
+            <button type="button" className="boton" disabled={ocupado} onClick={onTaller} aria-label={T.taller}>
+              {T.usar}
+            </button>
+          </li>
+          <li className="sub">{T.practica}</li>
           {CASOS_PREPARADOS_PUBLICOS.map(({ caso }) => (
-            <li key={caso.id}>
+            <li className="fila" key={caso.id}>
               <div>
                 <b>{caso.empresa.nombre}</b>
                 <div className="micro">{caso.empresa.descripcion}</div>
               </div>
-              <button type="button" className="boton sec" disabled={ocupado} onClick={() => onPractica(caso.id)}>
-                {T.practicar(caso.empresa.nombre)}
+              <button type="button" className="boton sec" disabled={ocupado} onClick={() => onPractica(caso.id)} aria-label={T.practicar(caso.empresa.nombre)}>
+                {T.practicarCorto}
               </button>
             </li>
           ))}
+          <li className="pie-filas micro">{T.practicaAyuda}</li>
         </ul>
-      </details>
-      <p className="micro">{T.o}</p>
+      </section>
+      <section className="tarjeta" aria-labelledby="t-propio">
+        <h2 id="t-propio">{T.propioTitulo}</h2>
+        <p className="ayuda">{T.propioAyuda}</p>
       <form onSubmit={enviar} noValidate>
         <div className="rejilla2">
           <label className="campo">
@@ -142,6 +144,7 @@ export function PasoEncuadre({ encuadre, ocupado, onEmpezar, onTaller, onPractic
           </button>
         </div>
       </form>
-    </div>
+      </section>
+    </>
   );
 }

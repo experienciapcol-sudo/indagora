@@ -66,6 +66,7 @@ export function IconoPlay(p: PropsIcono) { return <Base {...p}><path d="M8 5.5l1
 export function IconoReiniciar(p: PropsIcono) { return <Base {...p}><path d="M19 12a7 7 0 1 1-2-4.9" /><path d="M19 3.5V8h-4.5" /></Base>; }
 export function IconoMas(p: PropsIcono) { return <Base {...p}><path d="M12 5v14M5 12h14" /></Base>; }
 export function IconoQuitar(p: PropsIcono) { return <Base {...p}><path d="M5 7h14M10 7V4.5h4V7M8 7l1 13h6l1-13" /></Base>; }
+export function IconoArriba(p: PropsIcono) { return <Base {...p}><path d="M6 15l6-6 6 6" /></Base>; }
 export function IconoMic(p: PropsIcono) { return <Base {...p}><rect x="9" y="3" width="6" height="11" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></Base>; }
 export function IconoAjuste(p: PropsIcono) { return <Base {...p}><path d="M5 7h9M18 7h1M5 17h3M12 17h7" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></Base>; }
 
