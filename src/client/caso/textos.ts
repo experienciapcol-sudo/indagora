@@ -360,6 +360,22 @@ export const TEXTOS_CASO_ES = {
       s === 429 ? 'Demasiadas peticiones seguidas; espera un minuto.' : s === 409 ? 'El caso está ocupado o cambió; vuelve a intentarlo.' : s === 404 ? 'Ese caso ya no existe en esta sesión.' : `El servidor respondió con un error (${s}).`,
     usarDelServidor: true,
   },
+  voz: {
+    grabar: 'Grabar con el micrófono',
+    detener: 'Detener grabación',
+    grabando: (s: string) => `Grabando… ${s}`,
+    avisoNueve: 'Queda un minuto: la grabación se detiene sola a los 10 minutos.',
+    subir: 'O sube un archivo de audio',
+    subirAyuda: 'Graba o sube un audio WAV de hasta 10 minutos.',
+    archivoAyuda: 'El archivo debe ser WAV mono de 16 bits a 16 o 24 kHz. La grabación del navegador ya sale así.',
+    escuchar: 'Escucha previa',
+    errores: {
+      sinMicrofono: 'Este navegador no permite usar el micrófono. Puedes subir un archivo o escribir la respuesta.',
+      permiso: 'No se dio permiso para el micrófono. Puedes subir un archivo o escribir la respuesta.',
+      noWav: 'Ese archivo no es un WAV válido. Graba aquí mismo o convierte el archivo a WAV mono de 16 bits.',
+      decodificar: 'No se pudo leer ese audio en el navegador. Prueba con un archivo WAV.',
+    },
+  },
 };
 
 export type TextosCaso = typeof TEXTOS_CASO_ES;

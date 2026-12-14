@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VISTA_EJEMPLO } from '../../client/agente/ejemplo';
+import { VISTA_EJEMPLO } from '../casos/taller.ejemplo';
 import { vistaDe } from '../agente/estado';
 
 describe('regresión del taller', () => {

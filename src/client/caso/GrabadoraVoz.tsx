@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { leerCabeceraWav } from '../../nucleo/laboratorio/voz';
-import { IconoMic } from '../Iconos';
-import { TEXTOS_LAB } from './textos';
+import { IconoMic } from './Iconos';
+import { TEXTOS_CASO } from './textos';
 import { codificarWavMono16k, duracionSegundos, formatoBytes, formatoTiempo, MAX_SEGUNDOS, mezclarAMono, tamanoEstimadoWav } from './wavCliente';
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
 // Graba con MediaRecorder cuando está disponible y, al detener, decodifica el audio
 // capturado y lo convierte a WAV mono de 16 kHz. También acepta subir un WAV ya hecho.
 export function GrabadoraVoz({ ocupado, onListo }: Props) {
-  const T = TEXTOS_LAB.voz;
+  const T = TEXTOS_CASO.voz;
   const [grabando, setGrabando] = useState(false);
   const [segundos, setSegundos] = useState(0);
   const [urlPrevia, setUrlPrevia] = useState<string | null>(null);

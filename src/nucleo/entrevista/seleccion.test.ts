@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VISTA_EJEMPLO } from '../../client/agente/ejemplo';
+import { VISTA_EJEMPLO } from '../casos/taller.ejemplo';
 import type { CausaEvaluada } from '../agente/tipos';
 import { calcularPareto } from '../entregables/pareto';
 import { calcularNiveles } from '../niveles';

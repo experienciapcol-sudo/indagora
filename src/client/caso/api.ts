@@ -93,3 +93,12 @@ export async function leerEntregables(id: string, signal?: AbortSignal): Promise
 export interface RespuestaSimulada { respuesta: string; tipo: string; sinModelo: boolean }
 export const simularRespuesta = (id: string, p: { casilla: string; texto: string }) => post<RespuestaSimulada>(ruta(id, '/simular'), p);
 export const leerRevelacion = (id: string) => pedir<Revelacion>(ruta(id, '/revelacion'));
+
+// Voz: transcribe la respuesta grabada (/api/voz/transcribir, con su tope). Solo devuelve el texto.
+export interface RespuestaTranscripcion { texto: string; duracionS: number; costoUsd: number }
+export async function transcribirAudio(audio: Blob, signal?: AbortSignal): Promise<RespuestaTranscripcion> {
+  const datos = new FormData();
+  datos.append('audio', audio, 'entrevista.wav');
+  const r = await pedir<{ texto?: unknown; duracionS?: unknown; costoUsd?: unknown }>('/api/voz/transcribir', { method: 'POST', body: datos }, signal);
+  return { texto: typeof r.texto === 'string' ? r.texto : '', duracionS: typeof r.duracionS === 'number' ? r.duracionS : 0, costoUsd: typeof r.costoUsd === 'number' ? r.costoUsd : 0 };
+}

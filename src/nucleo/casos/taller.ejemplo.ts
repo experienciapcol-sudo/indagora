@@ -1,5 +1,5 @@
 // Vista ficticia del caso del taller (Carpintería Velandria) para desarrollo y pruebas.
-// No se importa en producción: la interfaz recibe la vista real de /api/agente.
+// No se importa en producción: lo usan el corpus del agente y las pruebas del núcleo y del Worker.
 import type {
   Causa,
   CausaEvaluada,
@@ -9,12 +9,16 @@ import type {
   Juicio,
   LecturaFuente,
   VistaAgente,
-} from '../../nucleo/agente/tipos';
-import { criterioDeParo } from '../../nucleo/agente/criterio';
-import { CASO_TALLER } from '../../nucleo/casos/taller';
-import { calcularNiveles, clavePar } from '../../nucleo/niveles';
-import type { Afirmacion } from '../../nucleo/tipos';
-import { nivelMaximo } from './logica';
+} from '../agente/tipos';
+import { criterioDeParo } from '../agente/criterio';
+import { CASO_TALLER } from './taller';
+import { calcularNiveles, clavePar } from '../niveles';
+import type { Afirmacion, Nivel, NivelCalculado } from '../tipos';
+
+// El mayor nivel entre las afirmaciones de una causa (como lo calcula evaluarCausas).
+function nivelMaximo(ids: readonly string[], niveles: Record<string, NivelCalculado>): Nivel {
+  return ids.reduce<Nivel>((m, id) => Math.max(m, niveles[id]?.nivel ?? 0) as Nivel, 0);
+}
 
 // ---------- afirmaciones ----------
 

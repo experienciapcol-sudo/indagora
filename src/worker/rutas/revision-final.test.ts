@@ -4,7 +4,7 @@ import app from '../index';
 import type { Bindings } from '../env';
 import { d1Falsa } from '../gasto/d1-falsa';
 import { MODELOS_POR_OMISION } from '../../config/models';
-import { VISTA_EJEMPLO } from '../../client/agente/ejemplo';
+import { VISTA_EJEMPLO } from '../../nucleo/casos/taller.ejemplo';
 import { clavePar } from '../../nucleo/niveles';
 import type { VistaAgente } from '../../nucleo/agente/tipos';
 

@@ -355,4 +355,20 @@ export const TEXTOS_CASO_EN: TextosCaso = {
     // The server writes its errors in Spanish: in English the page shows its own message.
     usarDelServidor: false,
   },
+  voz: {
+    grabar: 'Record with the microphone',
+    detener: 'Stop recording',
+    grabando: (s: string) => `Recording… ${s}`,
+    avisoNueve: 'One minute left: recording stops on its own at 10 minutes.',
+    subir: 'Or upload an audio file',
+    subirAyuda: 'Record or upload a WAV audio of up to 10 minutes.',
+    archivoAyuda: 'The file must be 16-bit mono WAV at 16 or 24 kHz. Browser recordings already come out that way.',
+    escuchar: 'Preview',
+    errores: {
+      sinMicrofono: 'This browser does not allow microphone use. You can upload a file or type the answer.',
+      permiso: 'Microphone permission was not granted. You can upload a file or type the answer.',
+      noWav: 'That file is not a valid WAV. Record right here or convert the file to 16-bit mono WAV.',
+      decodificar: 'That audio could not be read in the browser. Try a WAV file.',
+    },
+  },
 };

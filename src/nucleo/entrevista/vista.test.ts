@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VISTA_EJEMPLO } from '../../client/agente/ejemplo';
+import { VISTA_EJEMPLO } from '../casos/taller.ejemplo';
 import { crearEstado } from '../agente/estado';
 import { ENCUADRE_TALLER, entrevistaHecha } from './fixture';
 import { abrirEntrevista, crearEntrevista } from './registro';

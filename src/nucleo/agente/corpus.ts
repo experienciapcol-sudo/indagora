@@ -1,7 +1,7 @@
 // Corpus de estados para las pruebas del núcleo protegido (solo pruebas, no se usa en producción):
 // el taller en cada paso, variantes que tocan cada rama de las guardas y del criterio, y los
 // siete casos recién creados. bateria(e) arma todas las decisiones que el decisor podría proponer.
-import { VISTA_EJEMPLO, vistaEjemploHasta } from '../../client/agente/ejemplo';
+import { VISTA_EJEMPLO, vistaEjemploHasta } from '../casos/taller.ejemplo';
 import { CASO_CLINICA } from '../casos/evaluacion/clinica';
 import { CASO_DESPACHO } from '../casos/evaluacion/despacho';
 import { CASO_HOTEL } from '../casos/evaluacion/hotel';

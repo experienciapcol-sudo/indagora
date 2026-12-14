@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VISTA_EJEMPLO } from '../../client/agente/ejemplo';
+import { VISTA_EJEMPLO } from '../casos/taller.ejemplo';
 import { agregarFuente, crearEstado, PRESUPUESTO_CASO, PRESUPUESTO_POR_OMISION } from '../agente/estado';
 import { afirmacion } from '../entregables/fixture';
 import { ENCUADRE_TALLER, entrevistaHecha } from './fixture';
