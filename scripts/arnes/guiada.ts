@@ -1,7 +1,10 @@
 // Arnés, condición "entrevista guiada" (Fase 7): una práctica completa con una empresa simulada del
 // Laboratorio, por HTTP contra el Worker en proceso y una D1 falsa. Las preguntas las propone el
-// código; responde la persona simulada; no se confirma ningún par de "dicen lo mismo" (es juicio del
-// consultor y sesgaría la medición). Tope por corrida (sesión) y tope duro del arnés (global).
+// código; responde la persona simulada. Los pares de "dicen lo mismo" son juicio del consultor: la
+// política se elige y se reporta ('ninguno' es la cota baja, porque sin confirmar nada no pasa de N2;
+// 'todos' confirma lo que ofrece el panel, como la grabación del taller). Cada corrida usa su propia
+// IP de prueba: el Worker da a lo más 4 sesiones nuevas por IP al día y después las comparte.
+// Tope por corrida (sesión) y tope duro del arnés (global).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import app from '../../src/worker/index';
@@ -16,7 +19,10 @@ import { filasEsNoEsCompletas } from './metricas';
 
 export const EMPRESAS = CASOS_PREPARADOS.map((c) => c.caso.id);
 
+export type PoliticaPares = 'ninguno' | 'todos';
+
 export interface MetricasGuiada {
+  paresConfirmados: number;
   causaEncontrada: boolean;
   entreCandidatas: boolean;
   veredicto: string;
@@ -48,16 +54,17 @@ export interface OpcionesGuiada {
   topeCorridaUsd?: number; // tope de sesión de cada práctica
   maxPreguntasInicial?: number;
   maxPreguntasRol?: number;
+  pares?: PoliticaPares;
   escribir?: boolean;
   db?: D1Database;
 }
 
 type R = { vista: VistaCaso };
 
-function cliente(amb: Bindings) {
+function cliente(amb: Bindings, ip: string) {
   let cookie = '';
   return async <T>(metodo: 'GET' | 'POST', ruta: string, cuerpo?: unknown): Promise<T> => {
-    const r = await app.request(ruta, { method: metodo, headers: { 'content-type': 'application/json', cookie, 'cf-connecting-ip': '203.0.113.50' }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) }, amb);
+    const r = await app.request(ruta, { method: metodo, headers: { 'content-type': 'application/json', cookie, 'cf-connecting-ip': ip }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) }, amb);
     const nueva = r.headers.get('set-cookie');
     if (nueva) cookie = nueva.split(';')[0];
     const d = (await r.json().catch(() => null)) as T;
@@ -67,10 +74,14 @@ function cliente(amb: Bindings) {
 }
 
 // Una práctica de punta a punta. Devuelve sus métricas y lo que gastó su sesión.
-export async function practicaGuiada(amb: Bindings, empresa: string, o: { maxPreguntasInicial: number; maxPreguntasRol: number }): Promise<{ usd: number; metricas: MetricasGuiada }> {
+let corridaN = 0;
+const ipNueva = () => `198.51.${Math.floor(++corridaN / 250) % 250}.${(corridaN % 250) + 1}`;
+
+export async function practicaGuiada(amb: Bindings, empresa: string, o: { maxPreguntasInicial: number; maxPreguntasRol: number; pares?: PoliticaPares }): Promise<{ usd: number; metricas: MetricasGuiada }> {
   const preparado = CASOS_PREPARADOS.find((c) => c.caso.id === empresa);
   if (!preparado) throw new Error(`No existe la empresa ${empresa}`);
-  const pedir = cliente(amb);
+  const pedir = cliente(amb, ipNueva());
+  let paresConfirmados = 0;
   let v = (await pedir<R>('POST', '/api/caso', { practica: empresa })).vista;
   const id = v.agente.estado.id;
   let preguntas = 0;
@@ -103,6 +114,14 @@ export async function practicaGuiada(amb: Bindings, empresa: string, o: { maxPre
     if (v.agente.estado.terminado) break;
     v = (await pedir<R>('POST', `/api/caso/${id}/documento`, { fuente: d.id })).vista;
   }
+  if ((o.pares ?? 'ninguno') === 'todos') {
+    for (let i = 0; i < 40 && !v.agente.estado.terminado; i++) {
+      const clave = [...new Set(Object.values(v.agente.niveles).flatMap((n) => n.pendientes))].sort()[0];
+      if (!clave) break;
+      v = (await pedir<R>('POST', `/api/caso/${id}/confirmar`, { clave, confirmada: true })).vista;
+      paresConfirmados++;
+    }
+  }
   for (let i = 0; i < 40 && !v.agente.estado.terminado; i++) v = (await pedir<R>('POST', `/api/caso/${id}/diagnostico/paso`, {})).vista;
   if (v.agente.estado.terminado) await pedir('POST', `/api/caso/${id}/entregables`, {}).catch(() => undefined);
   const rev = v.agente.estado.terminado ? await pedir<Revelacion>('GET', `/api/caso/${id}/revelacion`) : null;
@@ -112,6 +131,7 @@ export async function practicaGuiada(amb: Bindings, empresa: string, o: { maxPre
   return {
     usd: v.agente.gasto.sesionUsd,
     metricas: {
+      paresConfirmados,
       causaEncontrada: rev?.comparacion.veredicto === 'encontrada',
       entreCandidatas: !!rev?.entreCandidatas,
       veredicto: rev?.comparacion.veredicto ?? 'sin_terminar',
@@ -155,7 +175,7 @@ export async function correrGuiada(o: OpcionesGuiada): Promise<{ corridas: Corri
       }
       const inicio = Date.now();
       try {
-        const r = await practicaGuiada(amb, empresa, { maxPreguntasInicial: o.maxPreguntasInicial ?? 6, maxPreguntasRol: o.maxPreguntasRol ?? 5 });
+        const r = await practicaGuiada(amb, empresa, { maxPreguntasInicial: o.maxPreguntasInicial ?? 6, maxPreguntasRol: o.maxPreguntasRol ?? 5, pares: o.pares });
         gastado += r.usd;
         corridas.push({ empresa, repeticion: rep, usd: r.usd, segundos: (Date.now() - inicio) / 1000, metricas: r.metricas });
       } catch (err) {
@@ -179,16 +199,16 @@ export function tablaGuiada(corridas: readonly CorridaGuiada[]): string {
   const lineas = [
     '# Arnés — entrevista guiada',
     '',
-    '| Empresa | n | Causa encontrada | Entre candidatas | Filas Es/No Es completas | Fugas | Sin modelo | Pasos | Rechazos | Errores | USD |',
-    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    '| Empresa | n | Causa encontrada | Entre candidatas | Filas Es/No Es completas | Pares confirmados | Fugas | Sin modelo | Pasos | Rechazos | Errores | USD |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
   ];
   for (const empresa of [...new Set(corridas.map((c) => c.empresa))]) {
     const g = corridas.filter((c) => c.empresa === empresa && c.metricas).map((c) => ({ ...c.metricas!, usd: c.usd }));
     const p = (f: (m: (typeof g)[number]) => number) => media(g.map(f)).toFixed(2);
-    lineas.push(`| ${empresa} | ${g.length} | ${p((m) => +m.causaEncontrada)} | ${p((m) => +m.entreCandidatas)} | ${p((m) => m.filasCompletas)} | ${p((m) => m.fugas)} | ${p((m) => m.sinModelo)} | ${p((m) => m.pasos)} | ${p((m) => m.rechazosGuarda)} | ${p((m) => m.errores)} | ${g.reduce((a, m) => a + m.usd, 0).toFixed(4)} |`);
+    lineas.push(`| ${empresa} | ${g.length} | ${p((m) => +m.causaEncontrada)} | ${p((m) => +m.entreCandidatas)} | ${p((m) => m.filasCompletas)} | ${p((m) => m.paresConfirmados)} | ${p((m) => m.fugas)} | ${p((m) => m.sinModelo)} | ${p((m) => m.pasos)} | ${p((m) => m.rechazosGuarda)} | ${p((m) => m.errores)} | ${g.reduce((a, m) => a + m.usd, 0).toFixed(4)} |`);
   }
   const fallidas = corridas.filter((c) => c.error || c.omitida);
   if (fallidas.length) lineas.push('', ...fallidas.map((c) => `- ${c.empresa} #${c.repeticion}: ${c.error ?? c.omitida}`));
-  lineas.push('', 'Causa encontrada y entre candidatas: proporción. Las demás columnas: media por corrida. No se confirma ningún par.');
+  lineas.push('', 'Causa encontrada y entre candidatas: proporción. Las demás columnas: media por corrida.');
   return lineas.join('\n');
 }

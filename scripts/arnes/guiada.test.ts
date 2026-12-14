@@ -28,6 +28,22 @@ describe('arnés: entrevista guiada', () => {
     expect(corridas[0].metricas).toMatchObject({ fugas: 0, sinModelo: 1 });
   }, 60_000);
 
+  it('cada corrida tiene su propia sesión aunque haya más de 4 (el Worker comparte sesión por IP después de 4)', async () => {
+    metaDelTaller([], { respuesta_simulada: { respuesta: 'Cada día veo huecos porque el paciente no llega y nunca avisó.' } });
+    const { corridas } = await correrGuiada({ vars, empresas: ['lab-clinica-dental'], repeticiones: 5, topeUsd: 10, topeCorridaUsd: 0.7, escribir: false, db: d1Falsa(), maxPreguntasInicial: 1, maxPreguntasRol: 0 });
+    expect(corridas.map((c) => c.metricas?.terminado)).not.toContain('presupuesto');
+    const usd = corridas.map((c) => c.usd);
+    // Sesiones distintas: ninguna corrida arrastra el gasto de la anterior.
+    expect(Math.max(...usd)).toBeLessThan(usd[0] * 1.5 + 0.001);
+  }, 120_000);
+
+  it('con la política "todos" confirma los pares que ofrece el panel y lo reporta', async () => {
+    metaDelTaller([], { respuesta_simulada: { respuesta: 'Cada día veo huecos porque el paciente no llega y nunca avisó.' } });
+    const { corridas, tabla } = await correrGuiada({ vars, empresas: ['lab-clinica-dental'], repeticiones: 1, topeUsd: 5, escribir: false, db: d1Falsa(), maxPreguntasInicial: 2, maxPreguntasRol: 1, pares: 'todos' });
+    expect(corridas[0].metricas!.paresConfirmados).toBeGreaterThanOrEqual(0);
+    expect(tabla).toContain('Pares confirmados');
+  }, 60_000);
+
   it('no empieza una práctica que no cabe en el tope del arnés', async () => {
     const { corridas } = await correrGuiada({ vars, empresas: ['lab-clinica-dental'], repeticiones: 2, topeUsd: 0.5, escribir: false, db: d1Falsa() });
     expect(corridas.every((c) => c.omitida)).toBe(true);

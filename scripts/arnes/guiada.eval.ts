@@ -1,6 +1,6 @@
 // Arnés de entrevista guiada REAL (gasta créditos de Meta). Solo corre con GUIADA=1 y llave en .dev.vars:
 //   $env:GUIADA="1"; $env:TOPE_GUIADA_USD="5.5"; $env:REPETICIONES="3"; npx vitest run --config vitest.eval.config.ts scripts/arnes/guiada.eval.ts
-// EMPRESAS: ids separados por coma (por omisión, las tres del Laboratorio).
+// EMPRESAS: ids separados por coma (por omisión, las tres del Laboratorio). PARES: ninguno | todos.
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { leerDevVars } from './arnes';
@@ -17,6 +17,7 @@ it.skipIf(!listo)('arnés: entrevista guiada con empresas simuladas', async () =
     vars: { META_API_KEY: v.META_API_KEY, META_API_BASE_URL: v.META_API_BASE_URL || baseDeWrangler() },
     empresas: process.env.EMPRESAS ? process.env.EMPRESAS.split(',') : EMPRESAS,
     repeticiones: Math.max(1, Number(process.env.REPETICIONES ?? 3) || 3),
+    pares: process.env.PARES === 'todos' ? 'todos' : 'ninguno',
     topeUsd,
   });
   console.log(tabla);
