@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CASOS_PREPARADOS } from './casos';
-import { comparar } from './comparar';
+import { coincideConCausa, comparar } from './comparar';
 
 describe('comparar', () => {
   const verdad = CASOS_PREPARADOS[0].verdad;
@@ -21,5 +21,29 @@ describe('comparar', () => {
   });
   it('sin causa del agente → no encontrada', () => {
     expect(comparar(verdad, null).veredicto).toBe('no_encontrada');
+  });
+});
+
+// Corrida real del 14 dic (arnés guiado, mensajería): el agente concluyó la causa con otras palabras
+// y el comparador por frases exactas la daba por no encontrada.
+describe('comparar: coincidencia de contenido además de marcadores literales', () => {
+  const mensajeria = CASOS_PREPARADOS.find((c) => c.caso.id === 'lab-mensajeria')!;
+  const dental = CASOS_PREPARADOS.find((c) => c.caso.id === 'lab-clinica-dental')!;
+
+  it('una paráfrasis fiel de la causa plantada cuenta como encontrada', () => {
+    const r = comparar(mensajeria.verdad, 'El reorden de zonas de marzo agrego a la ruta norte paradas de dos colonias lejanas y alargo su recorrido, por lo que no cierra a tiempo.');
+    expect(r.veredicto).toBe('encontrada');
+  });
+  it('las otras candidatas de esa corrida no cuentan', () => {
+    expect(comparar(mensajeria.verdad, 'La carga diaria de paradas entre semana supera las que se alcanzan a entregar en la jornada, por eso quedan seis o siete paquetes y el sabado con menos paradas si cierra.').veredicto).not.toBe('encontrada');
+    expect(comparar(mensajeria.verdad, 'La moto mas vieja asignada a la ruta presenta fallas y estuvo parada un dia en marzo, lo que reduce su capacidad de reparto.').veredicto).not.toBe('encontrada');
+  });
+  it('un distractor dicho con otras palabras sigue sin contar', () => {
+    expect(comparar(mensajeria.verdad, 'Las motos ya están viejas y se descomponen seguido, por eso no se termina la ruta.').veredicto).not.toBe('encontrada');
+    expect(comparar(dental.verdad, 'Los pacientes se volvieron irresponsables y apartan citas sin compromiso.').veredicto).not.toBe('encontrada');
+  });
+  it('coincideConCausa lo usa la revelación para las candidatas', () => {
+    expect(coincideConCausa(mensajeria.verdad, 'El reorden de zonas de marzo agrego a la ruta norte paradas de dos colonias lejanas y alargo su recorrido.')).toBe(true);
+    expect(coincideConCausa(mensajeria.verdad, 'El repartidor nuevo es lento.')).toBe(false);
   });
 });

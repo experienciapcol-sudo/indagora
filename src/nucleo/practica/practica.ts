@@ -2,7 +2,7 @@
 // persona entrevistada la simula el Laboratorio. Este módulo es puro: recibe la verdad del caso y
 // nunca la deja salir, salvo en la revelación final. No importa casos.ts para que la verdad no
 // viaje en el paquete del navegador.
-import { comparar } from '../laboratorio/comparar';
+import { coincideConCausa, comparar } from '../laboratorio/comparar';
 import { hechosAutorizados, respuestaRespaldo } from '../laboratorio/revelacion';
 import { contieneTermino, normalizarTexto } from '../laboratorio/normalizar';
 import type { CasoLaboratorio, Hecho, PersonaSimulada, ResultadoComparacion, TipoPregunta, VerdadLaboratorio } from '../laboratorio/tipos';
@@ -89,7 +89,7 @@ export function revelacionDe(
   textosEvidencia: string[],
   candidatas: readonly { id: string; enunciado: string }[] = [],
 ): Revelacion {
-  const nombra = (c: { enunciado: string }) => v.causa.marcadores.some((m) => contieneTermino(normalizarTexto(c.enunciado), m));
+  const nombra = (c: { enunciado: string }) => v.causa.marcadores.some((m) => contieneTermino(normalizarTexto(c.enunciado), m)) || coincideConCausa(v, c.enunciado);
   const entre = candidatas.find(nombra);
   return {
     entreCandidatas: entre ? { id: entre.id, enunciado: entre.enunciado } : null,
