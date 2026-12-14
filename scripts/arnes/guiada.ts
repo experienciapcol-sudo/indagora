@@ -34,6 +34,11 @@ export interface MetricasGuiada {
   rechazosGuarda: number;
   errores: number;
   terminado: string;
+  // Para leer cada corrida: qué concluyó el agente y contra qué se comparó.
+  causaPrincipal: string | null;
+  distractorPrincipal: string | null; // id del distractor con el que coincide la causa principal
+  candidatas: string[];
+  causaPlantada: string;
 }
 
 export interface CorridaGuiada {
@@ -143,6 +148,10 @@ export async function practicaGuiada(amb: Bindings, empresa: string, o: { maxPre
       rechazosGuarda: traza.filter((ev) => ev.tipo === 'rechazo' && ev.origen === 'guarda').length,
       errores: traza.filter((ev) => ev.tipo === 'error').length,
       terminado: v.agente.estado.terminado?.motivo ?? 'sin_terminar',
+      causaPrincipal: rev?.comparacion.causaPrincipalAgente ?? null,
+      distractorPrincipal: rev?.comparacion.distractorPrincipal ?? null,
+      candidatas: v.agente.estado.causas.map((c) => `${c.id} ${c.enunciado}`),
+      causaPlantada: preparado.verdad.causa.enunciado,
     },
   };
 }
